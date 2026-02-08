@@ -202,6 +202,13 @@
       font-weight: 700;
     }
 
+    .prompt-cont {
+      user-select: none;
+      -webkit-user-select: none;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
     .projects {
       list-style: none;
       margin: 0;
@@ -264,7 +271,7 @@
         </header>
         <pre><code class="code"><span class="prompt">$ </span>sudo install -d -m 0755 /etc/apt/keyrings
 <span class="prompt">$ </span>curl -fsSL https://deb.arzaroth.com/DEB-GPG-KEY-ARMORED.asc | \
-  sudo gpg --dearmor -o /etc/apt/keyrings/arzaroth.gpg
+<span class="prompt-cont">&gt; </span> sudo gpg --dearmor -o /etc/apt/keyrings/arzaroth.gpg
 <span class="prompt">$ </span>sudo chmod 0644 /etc/apt/keyrings/arzaroth.gpg</code></pre>
       </article>
 
@@ -289,7 +296,7 @@ Signed-By: /etc/apt/keyrings/arzaroth.gpg
 EOF
 </code></pre>
         <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
-  sudo tee /etc/apt/sources.list.d/arzaroth.list >/dev/null
+<span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list >/dev/null
 </code></pre>
       </article>
 
