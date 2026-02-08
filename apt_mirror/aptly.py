@@ -160,7 +160,8 @@ def aptly_publish_switch_cli(
             include_distribution=False,
         )
     )
-    cmd.extend([endpoint, distribution, snapshot])
+    # Aptly syntax: publish switch <distribution> [[<endpoint>:]<prefix>] <new-source>
+    cmd.extend([distribution, endpoint, snapshot])
     subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
 
 

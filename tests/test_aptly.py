@@ -267,6 +267,7 @@ def test_additional_cli_helpers_call_subprocess(monkeypatch, tmp_path: Path):
     assert switch_calls
     switch_cmd = switch_calls[0][0]
     assert "-distribution=stable" not in switch_cmd
+    assert switch_cmd[-3:] == ["stable", "filesystem:srvdeb:.", "snap"]
 
 
 def test_aptly_api_upload_and_import(monkeypatch, tmp_path: Path):
