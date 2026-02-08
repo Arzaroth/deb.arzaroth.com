@@ -93,6 +93,38 @@ def test_aptly_publish_exists_cli_parses_raw_output(monkeypatch):
     assert aptly.aptly_publish_exists_cli("filesystem:srvdeb:.", "unstable") is False
 
 
+def test_aptly_latest_snapshot_for_repo(monkeypatch):
+    monkeypatch.setattr(
+        aptly,
+        "aptly_snapshot_list_raw",
+        lambda: "upstream-20260208-010000-000001\nupstream-20260208-020000-000001\nother-20260208-030000-000001\n",
+    )
+    assert (
+        aptly.aptly_latest_snapshot_for_repo("upstream")
+        == "upstream-20260208-020000-000001"
+    )
+    assert aptly.aptly_latest_snapshot_for_repo("missing") is None
+
+
+def test_aptly_publish_current_snapshot_cli_parses_publish_list(monkeypatch):
+    class Result:
+        stdout = (
+            "Published repositories:\n"
+            " * filesystem:local:. all [amd64] publishes {main: [upstream-20260208-041300-773304]: Snapshot from local repo [upstream]}\n"
+        )
+
+    monkeypatch.setattr(
+        aptly.subprocess,
+        "run",
+        lambda *args, **kwargs: Result(),
+    )
+
+    snapshot = aptly.aptly_publish_current_snapshot_cli(
+        "filesystem:local:.", "all", "main"
+    )
+    assert snapshot == "upstream-20260208-041300-773304"
+
+
 def test_aptly_publish_snapshot_cli_builds_expected_command(monkeypatch):
     calls = []
 

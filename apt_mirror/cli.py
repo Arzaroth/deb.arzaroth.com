@@ -17,6 +17,8 @@ from .aptly import (
     aptly_api_import,
     aptly_api_publish_update,
     aptly_api_upload,
+    aptly_latest_snapshot_for_repo,
+    aptly_publish_current_snapshot_cli,
     aptly_publish_exists_cli,
     aptly_publish_snapshot_cli,
     aptly_publish_switch_cli,
@@ -273,6 +275,7 @@ def _publish_new_debs(
         if new_debs:
             _finalize_cli_publish(new_debs, options, arch_list)
         else:
+            _recover_cli_publish(options)
             console.print("[yellow]No new packages; skipping snapshot.[/yellow]")
         return
 
@@ -286,6 +289,44 @@ def _publish_new_debs(
             )
         except Exception as exc:
             console.print(f"[red]✗[/red] aptly API publish failed: {exc}")
+
+
+def _recover_cli_publish(options: CliOptions) -> None:
+    try:
+        latest_snapshot = aptly_latest_snapshot_for_repo(options.aptly_repo)
+        current_snapshot = aptly_publish_current_snapshot_cli(
+            options.aptly_endpoint,
+            options.aptly_distribution,
+            options.aptly_component,
+        )
+    except subprocess.CalledProcessError as exc:
+        console.print(
+            f"[yellow]![/yellow] unable to inspect aptly publish state: {exc}"
+        )
+        return
+
+    if (
+        not latest_snapshot
+        or not current_snapshot
+        or latest_snapshot == current_snapshot
+    ):
+        return
+
+    try:
+        aptly_publish_switch_cli(
+            latest_snapshot,
+            options.aptly_endpoint,
+            options.aptly_distribution,
+            options.aptly_component,
+            list(options.aptly_architectures),
+            options.aptly_gpg_key,
+        )
+        console.print(
+            "[green]↻[/green] switched publication to latest snapshot "
+            f"[bold]{latest_snapshot}[/bold]"
+        )
+    except subprocess.CalledProcessError as exc:
+        console.print(f"[yellow]![/yellow] unable to switch stale publication: {exc}")
 
 
 def _execute_cli(invocation: CliInvocation) -> None:

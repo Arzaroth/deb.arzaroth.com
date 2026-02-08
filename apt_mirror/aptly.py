@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import urllib.error
 import urllib.request
@@ -50,6 +51,52 @@ def aptly_publish_list_raw() -> str:
         timeout=SUBPROCESS_TIMEOUT,
     )
     return result.stdout
+
+
+def aptly_snapshot_list_raw() -> str:
+    result = subprocess.run(
+        ["aptly", "snapshot", "list", "-raw"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=SUBPROCESS_TIMEOUT,
+    )
+    return result.stdout
+
+
+def aptly_latest_snapshot_for_repo(repo: str) -> str | None:
+    prefix = f"{repo}-"
+    candidates = [
+        line.strip()
+        for line in aptly_snapshot_list_raw().splitlines()
+        if line.strip().startswith(prefix)
+    ]
+    if not candidates:
+        return None
+    return max(candidates)
+
+
+def aptly_publish_current_snapshot_cli(
+    endpoint: str, distribution: str, component: str
+) -> str | None:
+    result = subprocess.run(
+        ["aptly", "publish", "list"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=SUBPROCESS_TIMEOUT,
+    )
+    pattern = re.compile(rf"{re.escape(component)}:\s*\[([^\]]+)\]")
+    for line in result.stdout.splitlines():
+        text = line.strip()
+        if endpoint not in text:
+            continue
+        if distribution not in text:
+            continue
+        match = pattern.search(text)
+        if match:
+            return match.group(1)
+    return None
 
 
 def aptly_publish_exists_cli(endpoint: str, distribution: str) -> bool:
@@ -182,8 +229,11 @@ __all__ = [
     "aptly_publish_update_cli",
     "aptly_snapshot_create_cli",
     "aptly_publish_exists_cli",
+    "aptly_publish_current_snapshot_cli",
     "aptly_publish_snapshot_cli",
     "aptly_publish_switch_cli",
+    "aptly_snapshot_list_raw",
+    "aptly_latest_snapshot_for_repo",
     "make_snapshot_name",
     "aptly_api_import",
     "aptly_api_publish_update",

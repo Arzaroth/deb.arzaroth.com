@@ -248,10 +248,16 @@ def test_publish_new_debs_cli_and_api(monkeypatch):
     monkeypatch.setattr(
         cli, "_finalize_cli_publish", lambda new, opts, archs: called.append("finalize")
     )
+    monkeypatch.setattr(
+        cli, "_recover_cli_publish", lambda opts: called.append("recover")
+    )
 
     opts_cli = _opts(aptly_mode="cli")
     cli._publish_new_debs([], opts_cli, ["amd64"])
     assert any("No new packages" in str(line) for line in prints)
+    assert called == ["recover"]
+
+    called.clear()
 
     cli._publish_new_debs([Path("x.deb")], opts_cli, ["amd64"])
     assert called == ["finalize"]
@@ -262,6 +268,41 @@ def test_publish_new_debs_cli_and_api(monkeypatch):
     )
     cli._publish_new_debs([Path("x.deb")], _opts(aptly_mode="api"), ["amd64"])
     assert called == ["api"]
+
+
+def test_recover_cli_publish_switches_when_latest_is_newer(monkeypatch):
+    prints = []
+    calls = []
+    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
+    monkeypatch.setattr(
+        cli, "aptly_latest_snapshot_for_repo", lambda repo: "upstream-2"
+    )
+    monkeypatch.setattr(
+        cli,
+        "aptly_publish_current_snapshot_cli",
+        lambda endpoint, dist, component: "upstream-1",
+    )
+    monkeypatch.setattr(
+        cli,
+        "aptly_publish_switch_cli",
+        lambda *args: calls.append(args),
+    )
+
+    cli._recover_cli_publish(_opts())
+    assert calls
+    assert any("switched publication" in str(line) for line in prints)
+
+
+def test_recover_cli_publish_handles_errors(monkeypatch):
+    prints = []
+    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
+    monkeypatch.setattr(
+        cli,
+        "aptly_latest_snapshot_for_repo",
+        lambda repo: (_ for _ in ()).throw(subprocess.CalledProcessError(1, ["aptly"])),
+    )
+    cli._recover_cli_publish(_opts())
+    assert any("unable to inspect aptly publish state" in str(line) for line in prints)
 
 
 def test_publish_new_debs_no_publish_and_api_error(monkeypatch):
