@@ -275,12 +275,10 @@ installation commands from the browser.
 ```bash
 cd /opt/deb-party
 uv run apt-mirror --config projects.yaml index \
-  --index-out docs/repo-index.html
-
-sudo install -m 0644 /opt/deb-party/docs/repo-index.html /srv/www/arzaroth.com/deb/htdocs/index.html
+  --index-out /srv/www/arzaroth.com/deb/htdocs/index.html
 ```
 
-Adjust `/opt/deb-party` if your checkout path is different.
+Adjust `/opt/deb-party` and destination path as needed.
 
 ## 10) Optional: export public key for clients
 
