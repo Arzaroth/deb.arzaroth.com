@@ -1,0 +1,232 @@
+# DEB Mirror Configuration
+# This file defines the projects to mirror and global configuration settings
+
+# Global configuration settings
+config:
+  # Maintainer email for generated .deb packages
+  maintainer_email: "deb-party <maintainers@example.invalid>"
+  
+  # Docker image used for building .deb packages
+  docker_image: "debian:bookworm"
+  
+  # HTTP timeout in seconds for API calls and downloads
+  http_timeout: 60.0
+  
+  # Subprocess timeout in seconds for docker/aptly commands
+  subprocess_timeout: 300
+  
+  # Number of versions to keep per project (default)
+  default_versions: 5
+
+# Projects to mirror from GitHub
+projects:
+  # Prebuilt .deb packages
+  - name: bat
+    repo: sharkdp/bat
+    type: deb
+    patterns:
+      - "bat_.*_{arch}\\.deb$"
+      - "bat-musl_.*_musl-linux-{arch}\\.deb$"
+      - "bat-musl_.*_{arch}\\.deb$"
+
+  - name: git-delta
+    repo: dandavison/delta
+    type: deb
+    patterns:
+      - "git-delta-musl_.*_{arch}\\.deb$"
+      - "git-delta_.*_{arch}\\.deb$"
+
+  - name: fd
+    repo: sharkdp/fd
+    type: deb
+    patterns:
+      - "fd-musl_.*_{arch}\\.deb$"
+      - "fd_.*_{arch}\\.deb$"
+
+  - name: du-dust
+    repo: bootandy/dust
+    type: deb
+    patterns:
+      - "du-dust-musl_.*_{arch}\\.deb$"
+      - "du-dust_.*_{arch}\\.deb$"
+
+  - name: hexyl
+    repo: sharkdp/hexyl
+    type: deb
+    patterns:
+      - "hexyl-musl_.*_{arch}\\.deb$"
+      - "hexyl_.*_{arch}\\.deb$"
+
+  - name: hyperfine
+    repo: sharkdp/hyperfine
+    type: deb
+    patterns:
+      - "hyperfine-musl_.*_{arch}\\.deb$"
+      - "hyperfine_.*_{arch}\\.deb$"
+
+  - name: lsd
+    repo: lsd-rs/lsd
+    type: deb
+    patterns:
+      - "lsd-musl_.*_{arch}(?:_xz)?\\.deb$"
+      - "lsd_.*_{arch}(?:_xz)?\\.deb$"
+
+  - name: ripgrep
+    repo: BurntSushi/ripgrep
+    type: deb
+    patterns:
+      - "ripgrep-musl_.*_{arch}\\.deb$"
+      - "ripgrep_.*_{arch}\\.deb$"
+
+  - name: watchexec
+    repo: watchexec/watchexec
+    type: deb
+    patterns:
+      - "watchexec-.*-{arch}-unknown-linux-musl\\.deb$"
+      - "watchexec-.*-{arch}-unknown-linux-gnu\\.deb$"
+
+  - name: xh
+    repo: ducaale/xh
+    type: deb
+    patterns:
+      - "xh-musl_.*_{arch}\\.deb$"
+      - "xh_.*_{arch}\\.deb$"
+
+  - name: numbat
+    repo: sharkdp/numbat
+    type: deb
+    patterns:
+      - "numbat-musl_.*_{arch}\\.deb$"
+      - "numbat_.*_{arch}\\.deb$"
+
+  - name: pastel
+    repo: sharkdp/pastel
+    type: deb
+    patterns:
+      - "pastel-musl_.*_{arch}\\.deb$"
+      - "pastel_.*_{arch}\\.deb$"
+
+  - name: zoxide
+    repo: ajeetdsouza/zoxide
+    type: deb
+    patterns:
+      - "zoxide_.*_{arch}\\.deb$"
+
+  # Build-from-source projects (repackaged from upstream binaries)
+  - name: zellij
+    repo: zellij-org/zellij
+    type: build
+    patterns:
+      - "^zellij-{arch}-unknown-linux-musl\\.tar\\.gz$"
+    extra_files:
+      - source: repo
+        path: LICENSE.md
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+
+  - name: sd
+    repo: chmln/sd
+    type: build
+    patterns:
+      - "^sd-.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^sd-.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: completions/sd.bash
+        dest: "usr/share/bash-completion/completions/sd"
+      - source: archive
+        path: completions/_sd
+        dest: "usr/share/zsh/site-functions/_sd"
+      - source: archive
+        path: sd.1
+        dest: "usr/share/man/man1/sd.1"
+      - source: repo
+        path: LICENSE
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+
+  - name: procs
+    repo: dalance/procs
+    type: build
+    patterns:
+      - "^procs-.*-{arch}-linux\\.zip$"
+    extra_files:
+      - source: repo
+        path: man/procs.1.adoc
+        dest: "usr/share/man/man1/procs.1"
+      - source: repo
+        path: LICENSE
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+
+  - name: ouch
+    repo: ouch-org/ouch
+    type: build
+    patterns:
+      - "^ouch-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^ouch-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: completions/ouch.bash
+        dest: "usr/share/bash-completion/completions/ouch"
+      - source: archive
+        path: completions/_ouch
+        dest: "usr/share/zsh/site-functions/_ouch"
+      - source: archive
+        path: man/ouch.1
+        dest: "usr/share/man/man1/ouch.1"
+      - source: archive
+        path: man/ouch-decompress.1
+        dest: "usr/share/man/man1/ouch-decompress.1"
+      - source: archive
+        path: man/ouch-compress.1
+        dest: "usr/share/man/man1/ouch-compress.1"
+      - source: archive
+        path: man/ouch-list.1
+        dest: "usr/share/man/man1/ouch-list.1"
+      - source: repo
+        path: LICENSE
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+
+  - name: tealdeer
+    repo: tealdeer-rs/tealdeer
+    type: build
+    patterns:
+      - "^tealdeer-linux-{arch}-musl$"
+    extra_files:
+      - source: repo
+        path: completion/bash_tealdeer
+        dest: "usr/share/bash-completion/completions/tealdeer"
+      - source: repo
+        path: completion/zsh_tealdeer
+        dest: "usr/share/zsh/site-functions/_tealdeer"
+      - source: repo
+        path: LICENSE-MIT
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"

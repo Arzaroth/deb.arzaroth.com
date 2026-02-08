@@ -1,0 +1,36 @@
+[project]
+name = "deb-party"
+version = "0.1.0"
+description = "Incremental GitHub-to-.deb mirror with Aptly integration"
+authors = [
+    { name = "Marc-Etienne Barrut", email = "marc-etienne.barrut@axxone.fr" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "click>=8.3.0",
+    "attrs>=23.1.0",
+    "pyyaml>=6.0.0",
+    "yamale>=5.0.0",
+    "jsonschema>=4.0.0",
+    "tenacity>=8.0.0",
+    "rich>=14.3.2",
+]
+
+[project.scripts]
+apt-mirror = "apt_mirror.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["apt_mirror"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.0",
+    "pytest>=8.3.0",
+    "bump-my-version>=1.2.6",
+    "ty>=0.0.15",
+    "rich>=14.3.2",
+]

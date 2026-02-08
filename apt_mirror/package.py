@@ -1,0 +1,558 @@
+"""Utilities for repackaging upstream release archives into .deb files."""
+
+from __future__ import annotations
+
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from collections.abc import Iterable
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .arch import arch_variants, canonical_arch, prefer_key
+from .constants import ARCHIVE_EXTS, DOCKER_IMAGE, SUBPROCESS_TIMEOUT
+from .net_http import github_headers, http_download
+from .patterns import compile_patterns
+from .projects import ExtraFile
+from .gh_types import GitHubAsset, GitHubRelease
+
+
+def _get_str(data: GitHubAsset, key: str, default: str = "") -> str:
+    """Safely get a string value from a dictionary."""
+    value = data.get(key)
+    return str(value) if value is not None else default
+
+
+def _match_assets_by_patterns(
+    assets: list[GitHubAsset],
+    patterns: Iterable[str],
+    arch: str,
+) -> GitHubAsset | None:
+    regexes = compile_patterns(patterns, arch)
+    for regex in regexes:
+        matches = [asset for asset in assets if regex.search(_get_str(asset, "name"))]
+        if matches:
+            matches.sort(key=lambda asset: prefer_key(_get_str(asset, "name")))
+            return matches[0]
+    return None
+
+
+def _match_assets_by_variants(
+    assets: list[GitHubAsset], arch: str
+) -> GitHubAsset | None:
+    variants = arch_variants(arch)
+    ranked: list[GitHubAsset] = []
+    for asset in assets:
+        name = _get_str(asset, "name")
+        lower = name.lower()
+        if not any(name.endswith(ext) for ext in ARCHIVE_EXTS):
+            continue
+        if not any(var in lower for var in variants):
+            continue
+        ranked.append(asset)
+    if not ranked:
+        return None
+    ranked.sort(key=lambda asset: prefer_key(_get_str(asset, "name")))
+    return ranked[0]
+
+
+def ensure_docker() -> None:
+    if shutil.which("docker") is None:
+        raise RuntimeError("docker is required to build .deb packages")
+
+
+def select_release_asset(
+    release: GitHubRelease,
+    arch: str,
+    patterns: Iterable[str] | None = None,
+) -> GitHubAsset | None:
+    assets_data = release.get("assets")
+    if not isinstance(assets_data, list):
+        return None
+
+    assets: list[GitHubAsset] = []
+    for a in assets_data:
+        if isinstance(a, dict):
+            assets.append(a)
+
+    if not assets:
+        return None
+
+    if patterns:
+        matched = _match_assets_by_patterns(assets, patterns, arch)
+        if matched:
+            return matched
+
+    return _match_assets_by_variants(assets, arch)
+
+
+def unpack_archive(archive: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    name = archive.name.lower()
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(dest)
+        return
+    # tarfile can auto-detect compression with mode "r:*"
+    with tarfile.open(archive, mode="r:*") as tf:
+        tf.extractall(dest, filter="data")
+
+
+def _direct_binary_paths(extracted: Path, project_name: str) -> list[Path]:
+    options = [
+        extracted / project_name,
+        extracted / project_name.replace("-", ""),
+        extracted / project_name.replace("_", ""),
+    ]
+    return [candidate for candidate in options if candidate.is_file()]
+
+
+def _gather_executable_candidates(extracted: Path) -> list[Path]:
+    candidates: list[Path] = []
+    for path in extracted.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            mode = path.stat().st_mode
+        except FileNotFoundError:
+            continue
+        if mode & stat.S_IXUSR:
+            candidates.append(path)
+    return candidates
+
+
+def _fallback_regular_file(extracted: Path) -> Path:
+    all_files = [p for p in extracted.rglob("*") if p.is_file()]
+    if not all_files:
+        raise RuntimeError("no files found in release archive")
+    all_files.sort(key=lambda p: (len(p.relative_to(extracted).parts), p.name))
+    candidate = all_files[0]
+    candidate.chmod(candidate.stat().st_mode | stat.S_IXUSR)
+    return candidate
+
+
+def find_primary_binary(extracted: Path, project_name: str) -> Path:
+    direct = _direct_binary_paths(extracted, project_name)
+    if direct:
+        return direct[0]
+
+    candidates = _gather_executable_candidates(extracted)
+    if not candidates:
+        return _fallback_regular_file(extracted)
+
+    for candidate in candidates:
+        if candidate.name == project_name:
+            return candidate
+
+    candidates.sort(key=lambda p: (len(p.relative_to(extracted).parts), p.name))
+    return candidates[0]
+
+
+def prepare_payload(extracted: Path) -> Path:
+    entries = [p for p in extracted.iterdir() if not p.name.startswith("__MACOSX")]
+    if len(entries) == 1 and entries[0].is_dir():
+        return entries[0]
+    return extracted
+
+
+def write_control_file(
+    control_dir: Path,
+    package_name: str,
+    version: str,
+    arch: str,
+    description: str = "",
+) -> None:
+    control_dir.mkdir(parents=True, exist_ok=True)
+    content = [
+        f"Package: {package_name}",
+        f"Version: {version}",
+        "Section: utils",
+        "Priority: optional",
+        f"Architecture: {arch}",
+        "Maintainer: deb-party <maintainers@example.invalid>",
+        f"Description: {description or package_name} packaged from upstream binary",
+        "",
+    ]
+    (control_dir / "control").write_text("\n".join(content), encoding="utf-8")
+
+
+def docker_dpkg_build(work_dir: Path, pkg_dir: Path) -> Path:
+    ensure_docker()
+    work_dir = work_dir.resolve()
+    pkg_dir = pkg_dir.resolve()
+    pkg_name = pkg_dir.name
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "-v",
+        f"{work_dir}:{work_dir}",
+        "-w",
+        str(work_dir),
+        DOCKER_IMAGE,
+        "dpkg-deb",
+        "--build",
+        pkg_name,
+    ]
+    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    return work_dir / f"{pkg_name}.deb"
+
+
+def _expanded_values(
+    template: str,
+    package_name: str,
+    variants: Iterable[str],
+) -> tuple[str, ...]:
+    base = template.replace("{package}", package_name)
+    if "{arch}" in base:
+        return tuple(base.format(arch=variant) for variant in variants)
+    return (base,)
+
+
+def _resolve_payload_candidate(payload_root: Path, candidate_rel: str) -> Path | None:
+    if any(ch in candidate_rel for ch in "*?[]"):
+        matches = list(payload_root.glob(candidate_rel))
+        if matches:
+            return matches[0]
+        return None
+    candidate = payload_root / candidate_rel
+    if candidate.exists():
+        return candidate
+    return None
+
+
+def _copy_archive_entry(
+    project_name: str,
+    payload_root: Path,
+    dest_path: Path,
+    candidates: tuple[str, ...],
+    original_path: str,
+) -> bool:
+    for candidate_rel in candidates:
+        src_path = _resolve_payload_candidate(payload_root, candidate_rel)
+        if src_path is None:
+            continue
+        if src_path.is_dir():
+            shutil.copytree(src_path, dest_path, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src_path, dest_path)
+        return True
+    print(
+        f"[{project_name}] ! archive path not found: {original_path}",
+        file=sys.stderr,
+    )
+    return False
+
+
+def _copy_repo_entry(
+    project_name: str,
+    repo: str | None,
+    release_tag: str | None,
+    dest_path: Path,
+    candidates: tuple[str, ...],
+    scratch_dir: Path,
+) -> bool:
+    if not repo or not release_tag:
+        print(
+            f"[{project_name}] ! cannot fetch repo file without repo/tag",
+            file=sys.stderr,
+        )
+        return False
+
+    tmp_dir = scratch_dir / "repo"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    for candidate_rel in candidates:
+        raw_url = (
+            f"https://raw.githubusercontent.com/{repo}/{release_tag}/{candidate_rel}"
+        )
+        tmp_file = tmp_dir / Path(candidate_rel).name
+        try:
+            http_download(raw_url, tmp_file, headers=github_headers())
+        except Exception as exc:
+            print(
+                f"[{project_name}] ! failed to fetch repo file {candidate_rel}: {exc}",
+                file=sys.stderr,
+            )
+            continue
+        shutil.copy2(tmp_file, dest_path)
+        return True
+
+    return False
+
+
+def apply_extra_files(
+    project_name: str,
+    payload_root: Path,
+    extra_files: list[ExtraFile],
+    pkg_dir: Path,
+    release: GitHubRelease,
+    repo: str | None,
+    scratch_dir: Path,
+    arch: str,
+    package_name: str,
+) -> None:
+    if not extra_files:
+        return
+
+    release_tag_value = release.get("tag_name")
+    release_tag = str(release_tag_value) if release_tag_value is not None else None
+    variants = arch_variants(arch)
+
+    for entry in extra_files:
+        source = entry.source
+        dest_candidates = _expanded_values(entry.dest, package_name, variants)
+        if not dest_candidates:
+            continue
+        dest_path = pkg_dir / dest_candidates[0]
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+        path_candidates = _expanded_values(entry.path, package_name, variants)
+
+        if source == "archive":
+            _copy_archive_entry(
+                project_name,
+                payload_root,
+                dest_path,
+                path_candidates,
+                entry.path,
+            )
+        elif source == "repo":
+            _copy_repo_entry(
+                project_name,
+                repo,
+                release_tag,
+                dest_path,
+                path_candidates,
+                scratch_dir,
+            )
+        else:
+            print(
+                f"[{project_name}] ! unknown source '{source}' in extra_files",
+                file=sys.stderr,
+            )
+
+
+def _initial_package_name(project_name: str, musl: bool) -> str:
+    return f"{project_name}-musl" if musl else project_name
+
+
+def _deb_destination(
+    out_dir: Path, package_name: str, version: str, suffix: str
+) -> Path:
+    return out_dir / f"{package_name}_{version}_{suffix}.deb"
+
+
+def _resolve_asset(
+    release: GitHubRelease,
+    arch: str,
+    patterns: Iterable[str] | None,
+    provided: GitHubAsset | None,
+) -> GitHubAsset | None:
+    if provided:
+        return provided
+    return select_release_asset(release, arch, patterns=patterns)
+
+
+def _asset_download_url(asset: GitHubAsset) -> str:
+    url = asset.get("browser_download_url") or asset.get("url")
+    if not url:
+        raise RuntimeError("selected asset is missing a download URL")
+    return str(url)
+
+
+def _download_asset_to_path(url: str, asset: GitHubAsset, tmp_path: Path) -> Path:
+    name = asset.get("name")
+    target = tmp_path / (str(name) if name is not None else "asset")
+    http_download(url, target, headers=github_headers())
+    return target
+
+
+def _asset_is_archive(asset_path: Path) -> bool:
+    lower = asset_path.name.lower()
+    return (
+        zipfile.is_zipfile(asset_path)
+        or tarfile.is_tarfile(asset_path)
+        or any(lower.endswith(ext) for ext in ARCHIVE_EXTS)
+    )
+
+
+def _prepare_payload(
+    asset_path: Path,
+    tmp_path: Path,
+    project_name: str,
+) -> tuple[Path, Path, bool]:
+    extract_dir = tmp_path / "extract"
+    if _asset_is_archive(asset_path):
+        unpack_archive(asset_path, extract_dir)
+        payload_root = prepare_payload(extract_dir)
+        binary_path = find_primary_binary(payload_root, project_name)
+        return payload_root, binary_path, True
+
+    payload_root = extract_dir
+    payload_root.mkdir(parents=True, exist_ok=True)
+    binary_path = payload_root / asset_path.name
+    shutil.copy2(asset_path, binary_path)
+    binary_path.chmod(
+        binary_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+    )
+    return payload_root, binary_path, False
+
+
+def _maybe_adjust_for_musl(
+    package_name: str,
+    project_name: str,
+    musl: bool,
+    asset_name: str | None,
+    is_archive: bool,
+) -> str:
+    if musl or not is_archive:
+        return package_name
+    if (
+        asset_name
+        and "musl" in asset_name.lower()
+        and not package_name.endswith("-musl")
+    ):
+        return f"{project_name}-musl"
+    return package_name
+
+
+def _stage_binary(pkg_dir: Path, project_name: str, binary_path: Path) -> None:
+    bin_dir = pkg_dir / "usr" / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    target_bin = bin_dir / project_name
+    shutil.copy2(binary_path, target_bin)
+    target_bin.chmod(
+        target_bin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+    )
+
+
+def _prepare_doc_dir(pkg_dir: Path, package_name: str) -> Path:
+    doc_dir = pkg_dir / "usr" / "share" / "doc" / package_name
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    return doc_dir
+
+
+def _copy_doc_files(payload_root: Path, doc_dir: Path) -> None:
+    doc_patterns = ("readme", "license", "copying", "changelog", "changes")
+    for candidate in payload_root.rglob("*"):
+        if not candidate.is_file():
+            continue
+        name = candidate.name.lower()
+        if any(pat in name for pat in doc_patterns):
+            dest = doc_dir / candidate.name
+            shutil.copy2(candidate, dest)
+
+
+def _write_standard_metadata(
+    doc_dir: Path,
+    package_name: str,
+    version: str,
+    release: GitHubRelease,
+) -> None:
+    timestamp = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    changelog_file = doc_dir / "changelog.Debian"
+    changelog_file.write_text(
+        (
+            f"{package_name} ({version}) unstable; urgency=medium\n\n"
+            "  * Repackaged upstream release.\n\n"
+            f" -- deb-party <maintainers@example.invalid>  {timestamp}\n"
+        ),
+        encoding="utf-8",
+    )
+    source_url_value = release.get("html_url", "https://github.com")
+    source_url = str(source_url_value)
+    copyright_file = doc_dir / "copyright"
+    copyright_file.write_text(
+        (
+            f"Upstream-Name: {package_name}\n"
+            f"Source: {source_url}\n\n"
+            "Files: *\n"
+            "License: see upstream project\n"
+        ),
+        encoding="utf-8",
+    )
+
+
+def build_deb_from_release(
+    project_name: str,
+    release: GitHubRelease,
+    arch: str,
+    out_dir: Path,
+    version: str,
+    description: str = "",
+    asset: GitHubAsset | None = None,
+    patterns: Iterable[str] | None = None,
+    extra_files: list[ExtraFile] | None = None,
+    repo: str | None = None,
+    musl: bool = False,
+) -> Path | None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    suffix = canonical_arch(arch)
+    package_name = _initial_package_name(project_name, musl)
+    existing = _deb_destination(out_dir, package_name, version, suffix)
+    if existing.exists():
+        return existing
+
+    resolved_asset = _resolve_asset(release, arch, patterns, asset)
+    if not resolved_asset:
+        return None
+
+    url = _asset_download_url(resolved_asset)
+
+    with tempfile.TemporaryDirectory(prefix=f"{project_name}-pkg-") as tmp:
+        tmp_path = Path(tmp)
+        asset_path = _download_asset_to_path(url, resolved_asset, tmp_path)
+        payload_root, binary_path, is_archive = _prepare_payload(
+            asset_path, tmp_path, project_name
+        )
+
+        asset_name = _get_str(resolved_asset, "name")
+        package_name = _maybe_adjust_for_musl(
+            package_name, project_name, musl, asset_name, is_archive
+        )
+        existing = _deb_destination(out_dir, package_name, version, suffix)
+        if existing.exists():
+            return existing
+
+        pkg_dir = tmp_path / "pkg"
+        _stage_binary(pkg_dir, project_name, binary_path)
+
+        doc_dir = _prepare_doc_dir(pkg_dir, package_name)
+        _copy_doc_files(payload_root, doc_dir)
+        _write_standard_metadata(doc_dir, package_name, version, release)
+
+        apply_extra_files(
+            project_name=project_name,
+            payload_root=payload_root,
+            extra_files=extra_files or [],
+            pkg_dir=pkg_dir,
+            release=release,
+            repo=repo,
+            scratch_dir=tmp_path,
+            arch=arch,
+            package_name=package_name,
+        )
+
+        write_control_file(
+            pkg_dir / "DEBIAN",
+            package_name=package_name,
+            version=version,
+            arch=canonical_arch(arch),
+            description=description,
+        )
+
+        deb_tmp = docker_dpkg_build(tmp_path, pkg_dir)
+        final_name = f"{package_name}_{version}_{suffix}.deb"
+        dest = out_dir / final_name
+        shutil.move(deb_tmp, dest)
+        print(f"  + built {dest.name}", file=sys.stderr)
+        return dest
+
+
+__all__ = ["build_deb_from_release", "select_release_asset"]

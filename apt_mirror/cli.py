@@ -1,0 +1,431 @@
+"""Command-line interface for the apt mirror tool."""
+
+from __future__ import annotations
+
+import signal
+import subprocess
+import sys
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+import attr
+import click
+from rich.console import Console
+
+from .aptly import (
+    aptly_api_import,
+    aptly_api_publish_update,
+    aptly_api_upload,
+    aptly_publish_exists_cli,
+    aptly_publish_snapshot_cli,
+    aptly_publish_switch_cli,
+    aptly_repo_add_cli,
+    aptly_snapshot_create_cli,
+    make_snapshot_name,
+)
+from .arch import canonical_arch
+from .constants import (
+    DEFAULT_APTLY_API_URL,
+    DEFAULT_APTLY_DISTRIBUTION,
+    DEFAULT_APTLY_ENDPOINT,
+    DEFAULT_APTLY_REPO,
+    LOCKFILE_NAME,
+)
+from .locking import LockHandle, acquire_lock
+from .pipeline import process_project
+from .projects import Config, Project, load_config_and_projects, select_projects
+
+console = Console()
+
+CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
+
+# Global lock handle for signal handlers
+_lock_handle: LockHandle | None = None
+
+
+@attr.frozen
+class CliOptions:
+    archs: tuple[str, ...]
+    versions: int
+    include_prereleases: bool
+    build_missing: bool
+    aptly_mode: str
+    aptly_repo: str
+    aptly_distribution: str
+    aptly_endpoint: str
+    aptly_api_url: str
+    aptly_component: str
+    aptly_architectures: tuple[str, ...]
+    aptly_gpg_key: str | None
+    no_publish: bool
+
+
+@attr.frozen
+class CliInvocation:
+    config_path: Path
+    out_dir: Path
+    archs: tuple[str, ...]
+    versions: int
+    include_prereleases: bool
+    build_missing: bool
+    aptly_mode: str
+    aptly_repo: str
+    aptly_distribution: str
+    aptly_endpoint: str
+    aptly_api_url: str
+    aptly_component: str
+    aptly_architectures: tuple[str, ...]
+    aptly_gpg_key: str | None
+    only: tuple[str, ...]
+    skip: tuple[str, ...]
+    no_publish: bool
+
+
+def _signal_handler(signum, frame) -> None:  # noqa: ARG001
+    """Global signal handler that cleans up lock and exits."""
+    global _lock_handle
+    if _lock_handle is not None:
+        try:
+            _lock_handle.close()
+        finally:
+            sys.exit(1)
+
+
+# Set up signal handlers once at module load time
+for sig in (signal.SIGINT, signal.SIGTERM):
+    signal.signal(sig, _signal_handler)
+
+
+def _process_projects(
+    projects: Iterable[Project],
+    opts: CliOptions,
+    out_dir: Path,
+    arch: str,
+) -> list[Path]:
+    new_paths: list[Path] = []
+    for proj in projects:
+        console.print(f"[bold blue]→[/bold blue] {proj.name} [dim][{arch}][/dim]")
+        try:
+            deb_path = process_project(
+                proj,
+                arch,
+                out_dir,
+                opts.versions,
+                opts.include_prereleases,
+                opts.build_missing,
+            )
+        except subprocess.CalledProcessError as exc:
+            console.print(f"  [red]✗[/red] subprocess failed ({exc.cmd}): {exc}")
+            continue
+        except Exception as exc:
+            console.print(f"  [red]✗[/red] error: {exc}")
+            continue
+
+        if not deb_path:
+            continue
+
+        new_paths.append(deb_path)
+
+        if opts.aptly_mode == "api":
+            try:
+                upload_dir = opts.aptly_repo
+                aptly_api_upload(opts.aptly_api_url, upload_dir, deb_path)
+                aptly_api_import(opts.aptly_api_url, opts.aptly_repo, upload_dir)
+            except Exception as exc:
+                console.print(f"  [red]✗[/red] aptly API error: {exc}")
+                continue
+
+    return new_paths
+
+
+def _finalize_cli_publish(
+    new_debs: list[Path],
+    opts: CliOptions,
+    archs: list[str],
+) -> None:
+    unique_debs = list(dict.fromkeys(new_debs))
+    if not unique_debs:
+        return
+
+    try:
+        aptly_repo_add_cli(opts.aptly_repo, unique_debs)
+    except subprocess.CalledProcessError as exc:
+        console.print(f"[red]✗[/red] aptly repo add failed: {exc}")
+        return
+
+    snapshot = make_snapshot_name(opts.aptly_repo)
+    try:
+        aptly_snapshot_create_cli(opts.aptly_repo, snapshot)
+    except subprocess.CalledProcessError as exc:
+        console.print(f"[red]✗[/red] aptly snapshot create failed: {exc}")
+        return
+
+    architectures = (
+        list(opts.aptly_architectures)
+        if opts.aptly_architectures
+        else list({canonical_arch(arch) for arch in archs})
+    )
+
+    try:
+        published = aptly_publish_exists_cli(
+            opts.aptly_endpoint, opts.aptly_distribution
+        )
+    except subprocess.CalledProcessError as exc:
+        console.print(f"[red]✗[/red] aptly publish list failed: {exc}")
+        return
+
+    try:
+        if not published:
+            aptly_publish_snapshot_cli(
+                snapshot,
+                opts.aptly_endpoint,
+                opts.aptly_distribution,
+                opts.aptly_component,
+                architectures,
+                opts.aptly_gpg_key,
+            )
+        else:
+            aptly_publish_switch_cli(
+                snapshot,
+                opts.aptly_endpoint,
+                opts.aptly_distribution,
+                opts.aptly_component,
+                architectures,
+                opts.aptly_gpg_key,
+            )
+    except subprocess.CalledProcessError as exc:
+        console.print(f"[red]✗[/red] aptly publish failed: {exc}")
+
+
+def _normalize_arches(archs: tuple[str, ...]) -> list[str]:
+    values = archs or ("amd64",)
+    return list(dict.fromkeys(values))
+
+
+def _normalize_publish_arches(aptly_architectures: tuple[str, ...]) -> list[str]:
+    if not aptly_architectures:
+        return []
+    return list(dict.fromkeys(aptly_architectures))
+
+
+def _load_selected_projects(
+    config_path: Path, only: tuple[str, ...], skip: tuple[str, ...]
+) -> tuple[Config, list[Project]]:
+    config, projects = load_config_and_projects(config_path)
+    try:
+        selected = select_projects(projects, list(only) or None, list(skip) or None)
+        return config, selected
+    except KeyError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+def _build_cli_options(
+    invocation: CliInvocation,
+    arch_list: list[str],
+    publish_arch_list: list[str],
+) -> CliOptions:
+    return CliOptions(
+        archs=tuple(arch_list),
+        versions=invocation.versions,
+        include_prereleases=invocation.include_prereleases,
+        build_missing=invocation.build_missing,
+        aptly_mode=invocation.aptly_mode.lower(),
+        aptly_repo=invocation.aptly_repo,
+        aptly_distribution=invocation.aptly_distribution,
+        aptly_endpoint=invocation.aptly_endpoint,
+        aptly_api_url=invocation.aptly_api_url,
+        aptly_component=invocation.aptly_component,
+        aptly_architectures=tuple(publish_arch_list),
+        aptly_gpg_key=invocation.aptly_gpg_key,
+        no_publish=invocation.no_publish,
+    )
+
+
+def _validate_invocation(mode: str, repo: str) -> None:
+    if mode in {"cli", "api"} and not repo:
+        raise click.UsageError("--aptly-mode cli/api requires --aptly-repo")
+
+
+def _run_arches(
+    projects: Iterable[Project],
+    options: CliOptions,
+    out_dir: Path,
+) -> list[Path]:
+    all_new_debs: list[Path] = []
+    for arch in options.archs:
+        new_paths = _process_projects(projects, options, out_dir, arch)
+        if new_paths:
+            all_new_debs.extend(new_paths)
+    return all_new_debs
+
+
+def _publish_new_debs(
+    new_debs: list[Path],
+    options: CliOptions,
+    arch_list: list[str],
+) -> None:
+    if options.no_publish:
+        return
+
+    mode = options.aptly_mode
+    if mode == "cli":
+        if new_debs:
+            _finalize_cli_publish(new_debs, options, arch_list)
+        else:
+            console.print("[yellow]No new packages; skipping snapshot.[/yellow]")
+        return
+
+    if mode == "api" and new_debs:
+        try:
+            aptly_api_publish_update(
+                options.aptly_api_url,
+                options.aptly_endpoint,
+                options.aptly_distribution,
+                options.aptly_repo,
+            )
+        except Exception as exc:
+            console.print(f"[red]✗[/red] aptly API publish failed: {exc}")
+
+
+def _execute_cli(invocation: CliInvocation) -> None:
+    global _lock_handle
+    arch_list = _normalize_arches(invocation.archs)
+    publish_arch_list = _normalize_publish_arches(invocation.aptly_architectures)
+    options = _build_cli_options(invocation, arch_list, publish_arch_list)
+
+    _validate_invocation(options.aptly_mode, options.aptly_repo)
+
+    config, selected = _load_selected_projects(
+        invocation.config_path, invocation.only, invocation.skip
+    )
+    if not selected:
+        raise click.ClickException("No projects to process after filters")
+
+    invocation.out_dir.mkdir(parents=True, exist_ok=True)
+    _lock_handle = acquire_lock(invocation.out_dir / LOCKFILE_NAME)
+
+    try:
+        new_debs = _run_arches(selected, options, invocation.out_dir)
+        _publish_new_debs(new_debs, options, arch_list)
+        console.print("[bold green]✓ Done.[/bold green]")
+    finally:
+        if _lock_handle is not None:
+            _lock_handle.close()
+            _lock_handle = None
+
+
+@click.command(context_settings=CONTEXT_SETTINGS)
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    required=True,
+    help="Path to projects configuration file (YAML or JSON)",
+)
+@click.option(
+    "--out",
+    "out_dir",
+    type=click.Path(path_type=Path, file_okay=False),
+    required=True,
+    help="Output pool directory",
+)
+@click.option(
+    "--arch",
+    "archs",
+    multiple=True,
+    default=("amd64",),
+    show_default=True,
+    help="Target architecture(s) to mirror; repeatable",
+)
+@click.option(
+    "--versions",
+    default=5,
+    show_default=True,
+    type=int,
+    help="How many versions to keep per project",
+)
+@click.option(
+    "--include-prereleases",
+    is_flag=True,
+    help="Include GitHub prereleases when resolving the latest release",
+)
+@click.option(
+    "--build-missing",
+    is_flag=True,
+    help="For type=build projects, repackage the upstream binary when missing locally",
+)
+@click.option(
+    "--aptly-mode",
+    type=click.Choice(["cli", "api", "none"], case_sensitive=False),
+    default="cli",
+    show_default=True,
+    help="How to integrate with Aptly",
+)
+@click.option(
+    "--aptly-repo",
+    default=DEFAULT_APTLY_REPO,
+    show_default=True,
+    help="Aptly repository name (required for cli/api modes)",
+)
+@click.option(
+    "--aptly-distribution",
+    default=DEFAULT_APTLY_DISTRIBUTION,
+    show_default=True,
+    help="Distribution codename for publish/update",
+)
+@click.option(
+    "--aptly-endpoint",
+    default=DEFAULT_APTLY_ENDPOINT,
+    show_default=True,
+    help="Publish endpoint (e.g. filesystem:srvdeb:.)",
+)
+@click.option(
+    "--aptly-component",
+    default="main",
+    show_default=True,
+    help="Component name used when publishing",
+)
+@click.option(
+    "--aptly-architectures",
+    multiple=True,
+    help="Architectures to declare when publishing (repeatable)",
+)
+@click.option(
+    "--aptly-gpg-key",
+    default=None,
+    help="GPG key ID used when signing published snapshots",
+)
+@click.option(
+    "--aptly-api-url",
+    default=DEFAULT_APTLY_API_URL,
+    show_default=True,
+    help="Aptly API base URL when --aptly-mode=api",
+)
+@click.option(
+    "--only",
+    multiple=True,
+    help="Limit processing to these project names (repeat per project)",
+)
+@click.option(
+    "--skip",
+    multiple=True,
+    help="Skip processing for these project names (repeat per project)",
+)
+@click.option(
+    "--no-publish",
+    is_flag=True,
+    help="Skip the final publish/update step (still adds to repo)",
+)
+def cli(
+    **raw_args: Any,
+) -> None:
+    """Run the mirror with the provided options."""
+
+    invocation = CliInvocation(**raw_args)
+    _execute_cli(invocation)
+
+
+main = cli
+
+__all__ = ["cli", "main"]
