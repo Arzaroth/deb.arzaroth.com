@@ -22,6 +22,8 @@ class ExtraFile:
     source: str
     path: str
     dest: str
+    mode: str = "copy"
+    gzip: bool = False
 
 
 @dataclass(slots=True, frozen=True)
@@ -30,6 +32,8 @@ class Project:
     repo: str
     type: str
     patterns: list[str] | None = None
+    build_fallback: bool = False
+    build_patterns: list[str] | None = None
     extra_files: list[ExtraFile] | None = None
 
 
@@ -108,6 +112,8 @@ def load_config_and_projects(
                 repo=item["repo"],
                 type=item.get("type", "deb"),
                 patterns=item.get("patterns"),
+                build_fallback=bool(item.get("build_fallback", False)),
+                build_patterns=item.get("build_patterns"),
                 extra_files=extras,
             )
         )

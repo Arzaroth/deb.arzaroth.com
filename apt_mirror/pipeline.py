@@ -149,7 +149,7 @@ class ProjectContext:
         return self.tag or "0"
 
 
-def _process_deb_project(context: ProjectContext) -> Path | None:
+def _process_deb_project(context: ProjectContext, build_missing: bool) -> Path | None:
     project = context.project
     if not project.patterns:
         print("  ! type=deb project missing patterns", file=sys.stderr)
@@ -157,6 +157,12 @@ def _process_deb_project(context: ProjectContext) -> Path | None:
 
     asset = choose_asset(context.release, project.patterns, context.arch)
     if not asset:
+        if project.build_fallback:
+            return _process_build_project(
+                context,
+                build_missing,
+                patterns=project.build_patterns,
+            )
         print(
             f"  ! no matching asset in release {context.tag_display} for arch={context.arch}",
             file=sys.stderr,
@@ -188,7 +194,11 @@ def _process_deb_project(context: ProjectContext) -> Path | None:
     return dest
 
 
-def _process_build_project(context: ProjectContext, build_missing: bool) -> Path | None:
+def _process_build_project(
+    context: ProjectContext,
+    build_missing: bool,
+    patterns: list[str] | None = None,
+) -> Path | None:
     project = context.project
     if not build_missing:
         print(
@@ -199,8 +209,9 @@ def _process_build_project(context: ProjectContext, build_missing: bool) -> Path
 
     print(f"  * repackaging release @{context.tag_display}", file=sys.stderr)
     asset: GitHubAsset | None = None
-    if project.patterns:
-        asset = choose_asset(context.release, project.patterns, context.arch)
+    selected_patterns = patterns if patterns is not None else project.patterns
+    if selected_patterns:
+        asset = choose_asset(context.release, selected_patterns, context.arch)
 
     musl_hint = bool(asset and "musl" in _get_asset_name(asset).lower())
 
@@ -267,7 +278,7 @@ def process_project(
         return None
 
     if proj.type == "deb":
-        deb_path = _process_deb_project(context)
+        deb_path = _process_deb_project(context, build_missing)
     elif proj.type == "build":
         deb_path = _process_build_project(context, build_missing)
     else:

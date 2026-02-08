@@ -96,7 +96,11 @@ sudo systemd-creds --name=aptly-gpg-pass encrypt \
 sudo shred -u /var/lib/aptly/.gnupg/passphrase
 ```
 
-## 6) systemd override for host-specific values
+## 6) systemd overrides for host-specific values
+
+Use a drop-in override for each unit style you run:
+- single unit: `/etc/systemd/system/deb-party-mirror.service.d/override.conf`
+- templated unit: `/etc/systemd/system/deb-party-mirror@.service.d/override.conf`
 
 ```bash
 sudo install -d /etc/systemd/system/deb-party-mirror.service.d
@@ -106,6 +110,24 @@ Environment=HOME=/var/lib/aptly
 Environment=DEB_PARTY_ROOT=/opt/deb-party
 Environment=SRV_FILE_ROOT=/srv/www/arzaroth.com/deb
 Environment=GPG_SIGNING_KEY_FPR=YOUR_KEY_ID
+Environment=GITHUB_TOKEN=YOUR_GITHUB_TOKEN
+Environment=XDG_RUNTIME_DIR=/run/user/YOUR_APTLY_UID
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/YOUR_APTLY_UID/bus
+Environment=DOCKER_HOST=unix:///run/user/YOUR_APTLY_UID/docker.sock
+Environment=TMPDIR=/srv/www/arzaroth.com/deb/tmp
+
+# Encrypted passphrase credential
+LoadCredentialEncrypted=aptly-gpg-pass:/etc/credstore.encrypted/aptly-gpg-pass.cred
+EOF
+
+sudo install -d /etc/systemd/system/deb-party-mirror@.service.d
+sudo tee /etc/systemd/system/deb-party-mirror@.service.d/override.conf >/dev/null <<'EOF'
+[Service]
+Environment=HOME=/var/lib/aptly
+Environment=DEB_PARTY_ROOT=/opt/deb-party
+Environment=SRV_FILE_ROOT=/srv/www/arzaroth.com/deb
+Environment=GPG_SIGNING_KEY_FPR=YOUR_KEY_ID
+Environment=GITHUB_TOKEN=YOUR_GITHUB_TOKEN
 Environment=XDG_RUNTIME_DIR=/run/user/YOUR_APTLY_UID
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/YOUR_APTLY_UID/bus
 Environment=DOCKER_HOST=unix:///run/user/YOUR_APTLY_UID/docker.sock
@@ -124,6 +146,8 @@ Keep `TMPDIR` under `SRV_FILE_ROOT` when `PrivateTmp=yes`, so Docker bind mounts
 can still access build directories.
 
 ## 7) systemd service + timer
+
+### 7a) Single service + timer (legacy)
 
 Service unit:
 
@@ -190,6 +214,80 @@ WantedBy=timers.target
 EOF
 ```
 
+### 7b) Templated service + per-arch timers (recommended)
+
+This variant runs one architecture per unit instance (`%i`) and keeps logs/timers
+separate for `amd64` and `arm64`.
+
+Keep both publish architectures (`amd64` and `arm64`) on each run to avoid
+publication architecture drift when instances run at different times.
+
+```bash
+sudo tee /etc/systemd/system/deb-party-mirror@.service >/dev/null <<'EOF'
+[Unit]
+Description=DEB Party mirror run for %i (Aptly + GPG)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aptly
+Group=aptly
+WorkingDirectory=/opt/deb-party
+
+# 1) Warm gpg-agent cache (loopback + systemd credential file)
+ExecStart=/usr/bin/gpg --batch --yes \
+  --pinentry-mode loopback \
+  --passphrase-file %d/aptly-gpg-pass \
+  --local-user "${GPG_SIGNING_KEY_FPR}" \
+  --output /dev/null \
+  --sign /dev/null
+
+# 1b) Ensure Docker is reachable for build-mode projects
+ExecStartPre=/usr/bin/docker info
+
+# 2) Run mirror for one architecture instance (%i)
+ExecStart=/opt/deb-party/.venv/bin/python -m apt_mirror \
+  --config "${DEB_PARTY_ROOT}/projects.yaml" mirror \
+  --out "${SRV_FILE_ROOT}/tmp/mirror" \
+  --arch %i --versions 5 --build-missing \
+  --aptly-mode cli --aptly-repo upstream --aptly-endpoint filesystem:local:. \
+  --aptly-component main \
+  --aptly-architectures amd64 --aptly-architectures arm64 \
+  --aptly-gpg-key "${GPG_SIGNING_KEY_FPR}"
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/aptly /var/lib/aptly/.gnupg /opt/deb-party /srv/www/arzaroth.com/deb
+EOF
+
+sudo tee /etc/systemd/system/deb-party-mirror@amd64.timer >/dev/null <<'EOF'
+[Unit]
+Description=Run DEB Party mirror daily (amd64)
+
+[Timer]
+OnCalendar=*-*-* 03:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+sudo tee /etc/systemd/system/deb-party-mirror@arm64.timer >/dev/null <<'EOF'
+[Unit]
+Description=Run DEB Party mirror daily (arm64)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+```
+
 Enable and test:
 
 ```bash
@@ -197,6 +295,11 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now deb-party-mirror.timer
 sudo systemctl start deb-party-mirror.service
 sudo journalctl -u deb-party-mirror.service -n 200 --no-pager
+
+# Templated multi-arch variant:
+# sudo systemctl enable --now deb-party-mirror@amd64.timer deb-party-mirror@arm64.timer
+# sudo systemctl start deb-party-mirror@amd64.service
+# sudo systemctl start deb-party-mirror@arm64.service
 ```
 
 Verification notes:

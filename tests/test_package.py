@@ -2,6 +2,7 @@ import os
 import sys
 import tarfile
 import zipfile
+import gzip
 from pathlib import Path
 from typing import Any, List, cast
 
@@ -44,6 +45,11 @@ def test_apply_extra_files_supports_placeholders(
         ExtraFile(
             source="repo", path="LICENSE", dest="usr/share/doc/{package}/LICENSE"
         ),
+        ExtraFile(
+            source="raw",
+            path="Format: https://example.invalid/copyright\nLicense: MIT\n",
+            dest="usr/share/doc/{package}/copyright",
+        ),
     ]
 
     def fake_download(url: str, dest: Path, headers=None):
@@ -66,6 +72,89 @@ def test_apply_extra_files_supports_placeholders(
     doc_dir = pkg_dir / "usr/share/doc/tool-musl"
     assert (doc_dir / "README.md").exists()
     assert (doc_dir / "LICENSE").exists()
+    assert (doc_dir / "copyright").read_text(encoding="utf-8").startswith("Format:")
+
+
+def test_apply_extra_files_supports_symlink_and_gzip(tmp_path: Path, tmp_payload: Path):
+    (tmp_payload / "xh").write_text("bin", encoding="utf-8")
+    doc = tmp_payload / "doc"
+    doc.mkdir(parents=True, exist_ok=True)
+    (doc / "xh.1").write_text("man page", encoding="utf-8")
+    (doc / "CHANGELOG.md").write_text("news", encoding="utf-8")
+    (tmp_payload / "README.md").write_text("readme", encoding="utf-8")
+    (tmp_payload / "LICENSE").write_text("license", encoding="utf-8")
+
+    pkg_dir = tmp_path / "pkg"
+    release: GitHubRelease = {"tag_name": "v1.0.0"}
+
+    extra: List[ExtraFile] = [
+        ExtraFile(
+            source="archive",
+            path="xh",
+            dest="usr/bin/xhs",
+            mode="symlink",
+        ),
+        ExtraFile(
+            source="archive",
+            path="**/doc/xh.1",
+            dest="usr/share/man/man1/xh.1.gz",
+            gzip=True,
+        ),
+        ExtraFile(
+            source="archive",
+            path="xh.1.gz",
+            dest="usr/share/man/man1/xhs.1.gz",
+            mode="symlink",
+        ),
+        ExtraFile(
+            source="archive",
+            path="**/README.md",
+            dest="usr/share/doc/xh/README",
+        ),
+        ExtraFile(
+            source="archive",
+            path="**/doc/CHANGELOG.md",
+            dest="usr/share/doc/xh/NEWS.gz",
+            gzip=True,
+        ),
+        ExtraFile(
+            source="archive",
+            path="**/LICENSE",
+            dest="usr/share/doc/xh/copyright",
+        ),
+    ]
+
+    apply_extra_files(
+        project_name="xh",
+        payload_root=tmp_payload,
+        extra_files=extra,
+        pkg_dir=pkg_dir,
+        release=release,
+        repo="ducaale/xh",
+        scratch_dir=tmp_path / "scratch",
+        arch="arm64",
+        package_name="xh",
+    )
+
+    xhs_link = pkg_dir / "usr/bin/xhs"
+    assert xhs_link.is_symlink()
+    assert os.readlink(xhs_link) == "xh"
+
+    xhs_man = pkg_dir / "usr/share/man/man1/xhs.1.gz"
+    assert xhs_man.is_symlink()
+    assert os.readlink(xhs_man) == "xh.1.gz"
+
+    with gzip.open(
+        pkg_dir / "usr/share/man/man1/xh.1.gz", "rt", encoding="utf-8"
+    ) as fh:
+        assert fh.read() == "man page"
+    with gzip.open(pkg_dir / "usr/share/doc/xh/NEWS.gz", "rt", encoding="utf-8") as fh:
+        assert fh.read() == "news"
+
+    assert (pkg_dir / "usr/share/doc/xh/README").read_text(encoding="utf-8") == "readme"
+    assert (pkg_dir / "usr/share/doc/xh/copyright").read_text(
+        encoding="utf-8"
+    ) == "license"
 
 
 def test_build_deb_from_release_respects_musl_suffix(

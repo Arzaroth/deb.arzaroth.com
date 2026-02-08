@@ -123,6 +123,57 @@ def test_process_project_build_uses_repackaging(monkeypatch, tmp_path: Path):
     assert calls[0]["description"] == "Tool 2.4.1"
 
 
+def test_process_project_deb_fallbacks_to_build(monkeypatch, tmp_path: Path):
+    release: GitHubRelease = {
+        "tag_name": "v0.25.3",
+        "name": "xh 0.25.3",
+        "assets": [],
+    }
+    project = Project(
+        name="xh",
+        repo="ducaale/xh",
+        type="deb",
+        patterns=["xh_.*_{arch}\\.deb$"],
+        build_fallback=True,
+        build_patterns=["^xh-v.*-{arch}-unknown-linux-musl\\.tar\\.gz$"],
+    )
+    built_deb = tmp_path / "xh-musl_0.25.3_arm64.deb"
+    calls = []
+
+    monkeypatch.setattr(
+        pipeline, "latest_release", lambda repo, include_prereleases: release
+    )
+
+    def fake_choose_asset(rel, patterns, arch):
+        if patterns == project.patterns:
+            return None
+        return {
+            "name": "xh-v0.25.3-aarch64-unknown-linux-musl.tar.gz",
+            "browser_download_url": "https://example.invalid/xh.tar.gz",
+        }
+
+    def fake_build_deb_from_release(**kwargs):
+        calls.append(kwargs)
+        built_deb.write_bytes(b"deb")
+        return built_deb
+
+    monkeypatch.setattr(pipeline, "choose_asset", fake_choose_asset)
+    monkeypatch.setattr(pipeline, "build_deb_from_release", fake_build_deb_from_release)
+
+    result = pipeline.process_project(
+        proj=project,
+        arch="arm64",
+        out_dir=tmp_path,
+        keep_versions=2,
+        include_prereleases=False,
+        build_missing=True,
+    )
+
+    assert result == built_deb
+    assert len(calls) == 1
+    assert calls[0]["asset"]["name"].endswith("linux-musl.tar.gz")
+
+
 def test_choose_asset_and_prune_error_paths(monkeypatch, tmp_path: Path):
     release: GitHubRelease = {"assets": [{"name": "tool-amd64.deb", "url": "u"}]}
     assert pipeline.choose_asset(release, ["tool-{arch}\\.deb"], "amd64") is not None

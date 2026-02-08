@@ -9,6 +9,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+import gzip
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -248,6 +249,22 @@ def _copy_archive_entry(
     return False
 
 
+def _gzip_file_in_place(dest_path: Path) -> bool:
+    if not dest_path.is_file():
+        return False
+
+    tmp_path = dest_path.with_suffix(dest_path.suffix + ".tmp")
+    try:
+        with open(dest_path, "rb") as src, open(tmp_path, "wb") as raw_out:
+            with gzip.GzipFile(fileobj=raw_out, mode="wb", mtime=0) as gz_out:
+                shutil.copyfileobj(src, gz_out)
+        shutil.move(tmp_path, dest_path)
+        return True
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
 def _copy_repo_entry(
     project_name: str,
     repo: str | None,
@@ -313,8 +330,15 @@ def apply_extra_files(
 
         path_candidates = _expanded_values(entry.path, package_name, variants)
 
+        if entry.mode == "symlink":
+            if dest_path.exists() or dest_path.is_symlink():
+                dest_path.unlink()
+            dest_path.symlink_to(entry.path)
+            continue
+
+        copied = False
         if source == "archive":
-            _copy_archive_entry(
+            copied = _copy_archive_entry(
                 project_name,
                 payload_root,
                 dest_path,
@@ -322,7 +346,7 @@ def apply_extra_files(
                 entry.path,
             )
         elif source == "repo":
-            _copy_repo_entry(
+            copied = _copy_repo_entry(
                 project_name,
                 repo,
                 release_tag,
@@ -330,9 +354,18 @@ def apply_extra_files(
                 path_candidates,
                 scratch_dir,
             )
+        elif source == "raw":
+            dest_path.write_text(entry.path, encoding="utf-8")
+            copied = True
         else:
             print(
                 f"[{project_name}] ! unknown source '{source}' in extra_files",
+                file=sys.stderr,
+            )
+
+        if copied and entry.gzip and not _gzip_file_in_place(dest_path):
+            print(
+                f"[{project_name}] ! unable to gzip extra file at {dest_path}",
                 file=sys.stderr,
             )
 

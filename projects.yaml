@@ -46,9 +46,41 @@ projects:
   - name: du-dust
     repo: bootandy/dust
     type: deb
+    build_fallback: true
     patterns:
       - "du-dust-musl_.*_{arch}\\.deb$"
       - "du-dust_.*_{arch}\\.deb$"
+    build_patterns:
+      - "^dust-v.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^dust-v.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: repo
+        path: "completions/dust.bash"
+        dest: "usr/share/bash-completion/completions/dust"
+      - source: repo
+        path: "completions/dust.fish"
+        dest: "usr/share/fish/vendor_completions.d/dust.fish"
+      - source: repo
+        path: "completions/_dust"
+        dest: "usr/share/zsh/vendor-completions/_dust"
+      - source: repo
+        path: "man-page/dust.1"
+        dest: "usr/share/man/man1/dust.1.gz"
+        gzip: true
+      - source: archive
+        path: "**/README.md"
+        dest: "usr/share/doc/du-dust/README"
+      - source: archive
+        path: "**/LICENSE"
+        dest: "usr/share/doc/du-dust/LICENSE"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: du-dust
+          Source: https://github.com/bootandy/dust
+          Copyright: bootandy <bootandy@gmail.com>, nebkor <code@ardent.nebcorp.com>
+          License: Apache-2.0
+        dest: "usr/share/doc/du-dust/copyright"
 
   - name: hexyl
     repo: sharkdp/hexyl
@@ -74,9 +106,53 @@ projects:
   - name: ripgrep
     repo: BurntSushi/ripgrep
     type: deb
+    build_fallback: true
     patterns:
       - "ripgrep-musl_.*_{arch}\\.deb$"
       - "ripgrep_.*_{arch}\\.deb$"
+    build_patterns:
+      - "^ripgrep-.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+      - "^ripgrep-.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: "**/doc/rg.1"
+        dest: "usr/share/man/man1/rg.1.gz"
+        gzip: true
+      - source: archive
+        path: "**/complete/rg.bash"
+        dest: "usr/share/bash-completion/completions/rg"
+      - source: archive
+        path: "**/complete/rg.fish"
+        dest: "usr/share/fish/vendor_completions.d/rg.fish"
+      - source: archive
+        path: "**/complete/_rg"
+        dest: "usr/share/zsh/vendor-completions/_rg"
+      - source: archive
+        path: "**/doc/CHANGELOG.md"
+        dest: "usr/share/doc/ripgrep/CHANGELOG"
+      - source: archive
+        path: "**/doc/FAQ.md"
+        dest: "usr/share/doc/ripgrep/FAQ"
+      - source: archive
+        path: "**/README.md"
+        dest: "usr/share/doc/ripgrep/README"
+      - source: archive
+        path: "**/COPYING"
+        dest: "usr/share/doc/ripgrep/COPYING"
+      - source: archive
+        path: "**/UNLICENSE"
+        dest: "usr/share/doc/ripgrep/UNLICENSE"
+      - source: archive
+        path: "**/LICENSE-MIT"
+        dest: "usr/share/doc/ripgrep/LICENSE-MIT"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: ripgrep
+          Source: https://github.com/BurntSushi/ripgrep
+          Copyright: Andrew Gallant <jamslam@gmail.com>
+          License: Unlicense OR MIT
+        dest: "usr/share/doc/ripgrep/copyright"
 
   - name: watchexec
     repo: watchexec/watchexec
@@ -88,9 +164,45 @@ projects:
   - name: xh
     repo: ducaale/xh
     type: deb
+    build_fallback: true
     patterns:
       - "xh-musl_.*_{arch}\\.deb$"
       - "xh_.*_{arch}\\.deb$"
+    build_patterns:
+      - "^xh-v.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^xh-v.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: "xh"
+        dest: "usr/bin/xhs"
+        mode: symlink
+      - source: archive
+        path: "**/doc/xh.1"
+        dest: "usr/share/man/man1/xh.1.gz"
+        gzip: true
+      - source: archive
+        path: "xh.1.gz"
+        dest: "usr/share/man/man1/xhs.1.gz"
+        mode: symlink
+      - source: archive
+        path: "**/completions/xh.bash"
+        dest: "usr/share/bash-completion/completions/xh"
+      - source: archive
+        path: "**/completions/xh.fish"
+        dest: "usr/share/fish/vendor_completions.d/xh.fish"
+      - source: archive
+        path: "**/completions/_xh"
+        dest: "usr/share/zsh/vendor-completions/_xh"
+      - source: archive
+        path: "**/README.md"
+        dest: "usr/share/doc/xh/README"
+      - source: archive
+        path: "**/doc/CHANGELOG.md"
+        dest: "usr/share/doc/xh/NEWS.gz"
+        gzip: true
+      - source: archive
+        path: "**/LICENSE"
+        dest: "usr/share/doc/xh/copyright"
 
   - name: numbat
     repo: sharkdp/numbat

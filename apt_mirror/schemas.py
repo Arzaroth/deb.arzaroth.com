@@ -18,12 +18,16 @@ project:
   repo: str()
   type: enum('deb', 'build', required=False)
   patterns: list(str(), required=False)
+  build_fallback: bool(required=False)
+  build_patterns: list(str(), required=False)
   extra_files: list(include('extra_file'), required=False)
 
 extra_file:
-  source: enum('archive', 'repo')
+  source: enum('archive', 'repo', 'raw')
   path: str()
   dest: str()
+  mode: enum('copy', 'symlink', required=False)
+  gzip: bool(required=False)
 """
 
 # JSON Schema for JSON validation
@@ -54,14 +58,21 @@ JSON_SCHEMA = {
                         "type": "array",
                         "items": {"type": "string"},
                     },
+                    "build_fallback": {"type": "boolean"},
+                    "build_patterns": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
                     "extra_files": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "source": {"enum": ["archive", "repo"]},
+                                "source": {"enum": ["archive", "repo", "raw"]},
                                 "path": {"type": "string"},
                                 "dest": {"type": "string"},
+                                "mode": {"enum": ["copy", "symlink"]},
+                                "gzip": {"type": "boolean"},
                             },
                             "required": ["source", "path", "dest"],
                             "additionalProperties": False,
