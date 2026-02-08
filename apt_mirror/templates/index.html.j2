@@ -146,6 +146,29 @@
       font-size: 0.94rem;
     }
 
+    .quick-links {
+      margin: 0.9rem 1rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .quick-links a {
+      display: inline-block;
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 0.34rem 0.72rem;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .quick-links a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
     .tabs {
       margin: 0 1rem 0.75rem;
       display: inline-flex;
@@ -320,6 +343,10 @@ EOF
         <header class="card-head">
           <h2 class="card-title">Supported projects</h2>
         </header>
+        <div class="quick-links">
+          <a href="/dists/">Browse /dists/</a>
+          <a href="/pool/">Browse /pool/</a>
+        </div>
         <ul class="projects">
 {% for project in projects %}
           <li><a href="{{ project.url }}">{{ project.name }}</a></li>

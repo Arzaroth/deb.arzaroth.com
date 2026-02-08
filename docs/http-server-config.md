@@ -24,7 +24,7 @@ deb.arzaroth.com {
     @apt_pool path /pool/*
     header @apt_pool Cache-Control "public, max-age=31536000, immutable"
 
-    file_server
+    file_server browse
 }
 ```
 
@@ -86,6 +86,15 @@ sudo systemctl reload nginx
 
 If Cloudflare proxy is enabled (orange cloud), add cache rules:
 - bypass cache for `/dists/*`
-- allow cache for `/pool/*`
+- cache package payloads under `/pool/*.deb`
+- bypass cache (or set very short TTL) for directory listings under `/pool/`
 
 After changing rules, purge cached `/dists/*` files once.
+
+Recommended rule order (top to bottom):
+1. `hostname == deb.arzaroth.com` and `path starts with /dists/` -> Bypass cache
+2. `hostname == deb.arzaroth.com` and `path matches /pool/*.deb` -> Eligible for cache (long TTL)
+3. `hostname == deb.arzaroth.com` and `path starts with /pool/` -> Bypass cache
+
+This keeps apt metadata coherent and package downloads fast while ensuring
+directory browse pages (`/pool/`, `/pool/main/.../`) are not stale.
