@@ -260,6 +260,7 @@
       <p>
         This repository distributes Debian packages for selected upstream tools.<br>
         Use the commands below to add the signing key, enable the source, and install packages.
+        Compatible architectures: amd64 and arm64.
       </p>
     </section>
 
@@ -286,16 +287,18 @@
           <label class="tab-label" for="src-new">New style</label>
           <label class="tab-label" for="src-old">Classic style</label>
         </div>
-        <pre class="tab-panel panel-new"><code class="code"><span class="prompt">$ </span>cat <<'EOF' | sudo tee /etc/apt/sources.list.d/arzaroth.sources >/dev/null
+        <pre class="tab-panel panel-new"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
+<span class="prompt">$ </span>cat <<EOF | sudo tee /etc/apt/sources.list.d/arzaroth.sources >/dev/null
 Types: deb
 URIs: https://deb.arzaroth.com/
 Suites: all
 Components: main
-Architectures: amd64
+Architectures: ${ARCH}
 Signed-By: /etc/apt/keyrings/arzaroth.gpg
 EOF
 </code></pre>
-        <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
+        <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
+<span class="prompt">$ </span>echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
 <span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list >/dev/null
 </code></pre>
       </article>
