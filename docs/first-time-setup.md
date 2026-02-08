@@ -153,7 +153,7 @@ ExecStartPre=/usr/bin/docker info
 
 # 2) Run mirror
 ExecStart=/opt/deb-party/.venv/bin/python -m apt_mirror \
-  --config "${DEB_PARTY_ROOT}/projects.yaml" \
+  --config "${DEB_PARTY_ROOT}/projects.yaml" mirror \
   --out "${SRV_FILE_ROOT}/tmp/mirror" \
   --arch amd64 --versions 5 --build-missing \
   --aptly-mode cli --aptly-repo upstream --aptly-endpoint filesystem:local:. \
@@ -273,6 +273,10 @@ Copy the provided HTML page to the published root so users can copy/paste
 installation commands from the browser.
 
 ```bash
+cd /opt/deb-party
+uv run apt-mirror --config projects.yaml index \
+  --index-out docs/repo-index.html
+
 sudo install -m 0644 /opt/deb-party/docs/repo-index.html /srv/www/arzaroth.com/deb/htdocs/index.html
 ```
 

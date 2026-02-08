@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arzaroth DEB Repository</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-0: #f4f7fb;
+      --bg-1: #e9f0fb;
+      --bg-2: #dce7f8;
+      --panel: rgba(255, 255, 255, 0.72);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --code-bg: #0b1020;
+      --code-border: rgba(255, 255, 255, 0.14);
+      --code-text: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-2: #7c3aed;
+      --glow: 0 24px 60px rgba(29, 78, 216, 0.15);
+      --radius-xl: 18px;
+      --radius-lg: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-0: #050811;
+        --bg-1: #0c1325;
+        --bg-2: #121c35;
+        --panel: rgba(10, 16, 31, 0.72);
+        --panel-border: rgba(148, 163, 184, 0.26);
+        --text: #e2e8f0;
+        --text-muted: #9aa8bf;
+        --code-bg: #02050d;
+        --code-border: rgba(148, 163, 184, 0.2);
+        --code-text: #dbe7ff;
+        --accent: #93c5fd;
+        --accent-2: #c4b5fd;
+        --glow: 0 24px 70px rgba(59, 130, 246, 0.22);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1100px 500px at 5% -5%, rgba(124, 58, 237, 0.20), transparent 55%),
+        radial-gradient(1200px 600px at 100% 0%, rgba(37, 99, 235, 0.18), transparent 60%),
+        linear-gradient(165deg, var(--bg-0), var(--bg-1) 45%, var(--bg-2));
+    }
+
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .max-w-5xl { max-width: 68rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-10 { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+    .grid { display: grid; }
+    .gap-4 { gap: 1rem; }
+
+    .hero {
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      box-shadow: var(--glow);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0.7rem 0 0.55rem;
+      font-size: clamp(1.9rem, 3.9vw, 3rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 1.03rem;
+    }
+
+    .hero p { max-width: none; }
+
+    .steps {
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+
+    .card {
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 28px rgba(2, 6, 23, 0.12);
+      overflow: hidden;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.9rem;
+      padding: 1rem 1rem 0.75rem;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .step-index {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    pre {
+      margin: 0 1rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--code-border);
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 0.9rem;
+      overflow-x: auto;
+      font: 500 0.89rem/1.48 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
+      tab-size: 2;
+      white-space: pre;
+    }
+
+    .note {
+      margin-top: 0.9rem;
+      border: 1px dashed var(--panel-border);
+      border-radius: 12px;
+      padding: 0.8rem 0.9rem;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    .tabs {
+      margin: 0 1rem 0.75rem;
+      display: inline-flex;
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .tab-input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tab-label {
+      padding: 0.36rem 0.78rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #src-new:checked ~ .tabs label[for="src-new"],
+    #src-old:checked ~ .tabs label[for="src-old"] {
+      color: var(--text);
+      background: rgba(148, 163, 184, 0.22);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    #src-new:checked ~ .panel-new,
+    #src-old:checked ~ .panel-old {
+      display: block;
+    }
+
+    .accent {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .code { margin: 0; }
+    .prompt {
+      user-select: none;
+      -webkit-user-select: none;
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    .projects {
+      list-style: none;
+      margin: 0;
+      padding: 0.1rem 1rem 1rem;
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 0.5rem;
+      max-height: 11.5rem;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding-right: 0.5rem;
+    }
+
+    .projects li {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      padding: 0.28rem 0;
+      border-bottom: 1px dashed var(--panel-border);
+    }
+
+    .projects a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .projects a:hover {
+      text-decoration: underline;
+      color: var(--accent);
+    }
+
+    @media (min-width: 920px) {
+      .py-10 { padding-top: 4rem; padding-bottom: 4rem; }
+      .hero { padding: 2rem; }
+      .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2rem; }
+    }
+
+    @media (min-width: 1220px) {
+      .projects { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main class="mx-auto max-w-5xl px-4 py-10">
+    <section class="hero">
+      <h1>Welcome to <span class="accent">Arzaroth DEB</span> repository</h1>
+      <p>
+        This repository distributes Debian packages for selected upstream tools.<br>
+        Use the commands below to add the signing key, enable the source, and install packages.
+      </p>
+    </section>
+
+    <section class="steps grid gap-4">
+      <article class="card">
+        <header class="card-head">
+          <h2 class="card-title">Install repository key</h2>
+          <span class="step-index">Step 1</span>
+        </header>
+        <pre><code class="code"><span class="prompt">$ </span>sudo install -d -m 0755 /etc/apt/keyrings
+<span class="prompt">$ </span>curl -fsSL https://deb.arzaroth.com/DEB-GPG-KEY-ARMORED.asc | \
+  sudo gpg --dearmor -o /etc/apt/keyrings/arzaroth.gpg
+<span class="prompt">$ </span>sudo chmod 0644 /etc/apt/keyrings/arzaroth.gpg</code></pre>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2 class="card-title">Add apt source</h2>
+          <span class="step-index">Step 2</span>
+        </header>
+        <input class="tab-input" type="radio" id="src-new" name="source-style" checked>
+        <input class="tab-input" type="radio" id="src-old" name="source-style">
+        <div class="tabs" role="tablist" aria-label="Source file style">
+          <label class="tab-label" for="src-new">New style</label>
+          <label class="tab-label" for="src-old">Classic style</label>
+        </div>
+        <pre class="tab-panel panel-new"><code class="code"><span class="prompt">$ </span>cat <<'EOF' | sudo tee /etc/apt/sources.list.d/arzaroth.sources >/dev/null
+Types: deb
+URIs: https://deb.arzaroth.com/
+Suites: all
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/arzaroth.gpg
+EOF
+</code></pre>
+        <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
+  sudo tee /etc/apt/sources.list.d/arzaroth.list >/dev/null
+</code></pre>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2 class="card-title">Verify and install</h2>
+          <span class="step-index">Step 3</span>
+        </header>
+        <pre><code class="code"><span class="prompt">$ </span>sudo apt update
+<span class="prompt">$ </span>apt-cache policy bat zellij-musl sd-musl procs
+<span class="prompt">$ </span>sudo apt install bat zellij-musl</code></pre>
+        <div class="note">
+          Package names follow Debian package metadata (upstream names).
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h2 class="card-title">Supported projects</h2>
+        </header>
+        <ul class="projects">
+{% for project in projects %}
+          <li><a href="{{ project.url }}">{{ project.name }}</a></li>
+{% endfor %}
+        </ul>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -45,7 +45,7 @@ uv sync  # once, to materialise the virtualenv
 export GITHUB_TOKEN=ghp_your_token
 export KEY_ID=YOUR_KEY_ID
 uv run python -m apt_mirror \
-  --config projects.yaml \
+  --config projects.yaml mirror \
   --out /srv/deb/pool/upstream \
   --arch amd64 \
   --arch arm64 \
@@ -57,7 +57,7 @@ uv run python -m apt_mirror \
   --aptly-gpg-key "$KEY_ID"
 ```
 
-Tip: the console script `apt-mirror` installed by uv exposes the same CLI, so `uv run apt-mirror ...` works too.
+Tip: the console script `apt-mirror` installed by uv exposes the same CLI, so `uv run apt-mirror --config projects.yaml mirror ...` works too.
 
 Key flags:
 - `--arch` may be repeated to mirror multiple architectures in one run.

@@ -34,6 +34,7 @@ from .constants import (
     DEFAULT_APTLY_REPO,
     LOCKFILE_NAME,
 )
+from .repo_index import default_template_path, generate_index
 from .locking import LockHandle, acquire_lock
 from .pipeline import process_project
 from .projects import Config, Project, load_config_and_projects, select_projects
@@ -244,8 +245,8 @@ def _build_cli_options(
     )
 
 
-def _validate_invocation(mode: str, repo: str) -> None:
-    if mode in {"cli", "api"} and not repo:
+def _validate_invocation(aptly_mode: str, repo: str) -> None:
+    if aptly_mode in {"cli", "api"} and not repo:
         raise click.UsageError("--aptly-mode cli/api requires --aptly-repo")
 
 
@@ -331,6 +332,7 @@ def _recover_cli_publish(options: CliOptions) -> None:
 
 def _execute_cli(invocation: CliInvocation) -> None:
     global _lock_handle
+
     arch_list = _normalize_arches(invocation.archs)
     publish_arch_list = _normalize_publish_arches(invocation.aptly_architectures)
     options = _build_cli_options(invocation, arch_list, publish_arch_list)
@@ -356,14 +358,23 @@ def _execute_cli(invocation: CliInvocation) -> None:
             _lock_handle = None
 
 
-@click.command(context_settings=CONTEXT_SETTINGS)
+@click.group(context_settings=CONTEXT_SETTINGS)
 @click.option(
     "--config",
     "config_path",
     type=click.Path(path_type=Path, exists=True, dir_okay=False),
-    required=True,
+    default=Path("projects.yaml"),
+    show_default=True,
     help="Path to projects configuration file (YAML or JSON)",
 )
+@click.pass_context
+def cli(ctx: click.Context, config_path: Path) -> None:
+    """Run mirror or index workflows."""
+    ctx.ensure_object(dict)
+    ctx.obj["config_path"] = config_path
+
+
+@cli.command("mirror")
 @click.option(
     "--out",
     "out_dir",
@@ -458,13 +469,42 @@ def _execute_cli(invocation: CliInvocation) -> None:
     is_flag=True,
     help="Skip the final publish/update step (still adds to repo)",
 )
-def cli(
+@click.pass_context
+def mirror(
+    ctx: click.Context,
     **raw_args: Any,
 ) -> None:
-    """Run the mirror with the provided options."""
+    """Run the package mirror workflow."""
 
-    invocation = CliInvocation(**raw_args)
+    invocation = CliInvocation(config_path=ctx.obj["config_path"], **raw_args)
     _execute_cli(invocation)
+
+
+@cli.command("index")
+@click.option(
+    "--index-template",
+    type=click.Path(path_type=Path, dir_okay=False),
+    default=default_template_path,
+    show_default=True,
+    help="Template path used by --mode index",
+)
+@click.option(
+    "--index-out",
+    type=click.Path(path_type=Path, dir_okay=False),
+    default=Path("docs/repo-index.html"),
+    show_default=True,
+    help="Output HTML path",
+)
+@click.pass_context
+def index(
+    ctx: click.Context,
+    index_template: Path,
+    index_out: Path,
+) -> None:
+    """Generate repository index HTML from project configuration."""
+
+    generate_index(ctx.obj["config_path"], index_template, index_out)
+    console.print(f"[bold green]✓ Generated index:[/bold green] {index_out}")
 
 
 main = cli

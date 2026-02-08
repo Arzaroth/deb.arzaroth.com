@@ -14,6 +14,7 @@ dependencies = [
     "jsonschema>=4.0.0",
     "tenacity>=8.0.0",
     "rich>=14.3.2",
+    "jinja2>=3.1.6",
 ]
 
 [project.scripts]
@@ -25,6 +26,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["apt_mirror"]
+include = ["apt_mirror/templates/*.j2"]
 
 [dependency-groups]
 dev = [

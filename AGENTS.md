@@ -8,15 +8,15 @@
 
 ## Build, Test, and Development Commands
 - `uv run python -m apt_mirror --help` (or `uv run apt-mirror --help`) exercises the Click CLI; rerun after option edits.
-- `uv run python -m apt_mirror --config projects.yaml --out ./mirror --arch amd64 --arch arm64 --versions 5 --aptly-mode none` downloads into `./mirror` for multiple architectures (set `GITHUB_TOKEN` first).
-- `uv run python -m apt_mirror ... --aptly-mode cli --aptly-repo upstream --aptly-component main --aptly-architectures amd64 --aptly-architectures arm64` stages packages, creates a snapshot, and publishes/switches it.
+- `uv run python -m apt_mirror --config projects.yaml mirror --out ./mirror --arch amd64 --arch arm64 --versions 5 --aptly-mode none` downloads into `./mirror` for multiple architectures (set `GITHUB_TOKEN` first).
+- `uv run python -m apt_mirror --config projects.yaml mirror ... --aptly-mode cli --aptly-repo upstream --aptly-component main --aptly-architectures amd64 --aptly-architectures arm64` stages packages, creates a snapshot, and publishes/switches it.
 - CLI mode names snapshots `<repo>-YYYYMMDD-HHMMSS-ffffff`; the first publish uses `aptly publish snapshot`, subsequent runs use `aptly publish switch`.
-- `uv run python -m apt_mirror ... --aptly-mode api --aptly-repo upstream --aptly-endpoint filesystem:srvdeb:.` hits the REST workflow; keep `aptly api serve` running.
+- `uv run python -m apt_mirror --config projects.yaml mirror ... --aptly-mode api --aptly-repo upstream --aptly-endpoint filesystem:srvdeb:.` hits the REST workflow; keep `aptly api serve` running.
 - `uv run python -m compileall apt_mirror` is the quick syntax check before review.
 - `uv run ruff check apt_mirror` keeps formatting/lint aligned.
 - `uv run pytest -q` runs the current unit test suite.
 - `uv run bump-my-version bump patch` (or `minor`/`major`) updates project versions using `.bumpversion.toml` (`pyproject.toml` and `apt_mirror/__init__.py`).
-- For build-mode projects, dry-run with `uv run python -m apt_mirror ... --build-missing --only zellij` to trigger the repackaging flow.
+- For build-mode projects, dry-run with `uv run python -m apt_mirror --config projects.yaml mirror ... --build-missing --only zellij` to trigger the repackaging flow.
 - Docker must be available when repackaging binaries, as we invoke `dpkg-deb` inside a container (configurable via `docker_image` in YAML config).
 
 ## Coding Style & Naming Conventions

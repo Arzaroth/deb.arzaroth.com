@@ -5,6 +5,7 @@ from pathlib import Path
 
 import click
 import pytest
+from click.testing import CliRunner
 
 
 ROOT = os.getcwd()
@@ -353,6 +354,43 @@ def test_execute_cli_success_and_empty_selection(monkeypatch, tmp_path: Path):
         cli._execute_cli(inv)
 
 
+def test_execute_cli_index_mode_generates_page(monkeypatch, tmp_path: Path):
+    prints = []
+    called = []
+    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
+    monkeypatch.setattr(
+        cli,
+        "generate_index",
+        lambda config, template, out: called.append((config, template, out)),
+    )
+
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        [
+            "--config",
+            str(cfg),
+            "index",
+            "--index-template",
+            str(tmp_path / "repo-index.template.html"),
+            "--index-out",
+            str(tmp_path / "repo-index.html"),
+        ],
+    )
+    assert result.exit_code == 0
+
+    assert called == [
+        (
+            cfg,
+            tmp_path / "repo-index.template.html",
+            tmp_path / "repo-index.html",
+        )
+    ]
+    assert any("Generated index" in str(line) for line in prints)
+
+
 def test_run_arches_and_build_cli_options_and_signal_handler(
     monkeypatch, tmp_path: Path
 ):
@@ -386,26 +424,22 @@ def test_click_callback_builds_invocation(monkeypatch, tmp_path: Path):
 
     monkeypatch.setattr(cli, "_execute_cli", lambda inv: captured.append(inv))
 
-    callback = cli.cli.callback
-    assert callback is not None
-    callback(
-        config_path=tmp_path / "projects.yaml",
-        out_dir=tmp_path / "out",
-        archs=("amd64",),
-        versions=5,
-        include_prereleases=False,
-        build_missing=False,
-        aptly_mode="none",
-        aptly_repo="upstream",
-        aptly_distribution="stable",
-        aptly_endpoint="filesystem:srvdeb:.",
-        aptly_api_url="http://127.0.0.1:8080",
-        aptly_component="main",
-        aptly_architectures=(),
-        aptly_gpg_key=None,
-        only=(),
-        skip=(),
-        no_publish=True,
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        [
+            "--config",
+            str(cfg),
+            "mirror",
+            "--out",
+            str(tmp_path / "out"),
+            "--aptly-mode",
+            "none",
+            "--no-publish",
+        ],
     )
+    assert result.exit_code == 0
 
     assert len(captured) == 1
