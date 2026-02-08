@@ -92,6 +92,64 @@ def test_http_json_allow_404_returns_none(monkeypatch):
     assert result is None
 
 
+def test_http_json_retries_once_without_auth_on_401(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, **kwargs):
+        calls.append(req.get_header("Authorization"))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                url="https://api.github.com/repos/owner/repo/releases/latest",
+                code=401,
+                msg="unauthorized",
+                hdrs=Message(),
+                fp=None,
+            )
+        return _JsonResponse(b'{"ok": true}', 200, "OK")
+
+    monkeypatch.setattr(http.urllib.request, "urlopen", fake_urlopen)
+    result = http.http_json(
+        "GET",
+        "https://api.github.com/repos/owner/repo/releases/latest",
+        headers={"Authorization": "Bearer expired", "Accept": "application/json"},
+    )
+
+    assert result == {"ok": True}
+    assert calls == ["Bearer expired", None]
+
+
+def test_http_json_raises_clear_error_if_401_and_unauth_retry_fails(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, **kwargs):
+        calls.append(req.get_header("Authorization"))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                url="https://api.github.com/repos/owner/repo/releases/latest",
+                code=401,
+                msg="unauthorized",
+                hdrs=Message(),
+                fp=None,
+            )
+        raise urllib.error.HTTPError(
+            url="https://api.github.com/repos/owner/repo/releases/latest",
+            code=404,
+            msg="not found",
+            hdrs=Message(),
+            fp=None,
+        )
+
+    monkeypatch.setattr(http.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError, match="Refresh or unset GITHUB_TOKEN"):
+        http.http_json(
+            "GET",
+            "https://api.github.com/repos/owner/repo/releases/latest",
+            headers={"Authorization": "Bearer expired", "Accept": "application/json"},
+        )
+
+    assert calls == ["Bearer expired", None]
+
+
 def test_http_json_raises_on_non_2xx_and_404_without_allow(monkeypatch):
     monkeypatch.setattr(
         http.urllib.request,
@@ -170,3 +228,30 @@ def test_http_download_cleans_partial_file_on_error(monkeypatch, tmp_path):
         http.http_download("https://example.invalid/file.bin", target)
 
     assert not target.with_suffix(".bin.part").exists()
+
+
+def test_http_download_retries_once_without_auth_on_401(monkeypatch, tmp_path):
+    target = tmp_path / "file.bin"
+    calls = []
+
+    def fake_urlopen(req, **kwargs):
+        calls.append(req.get_header("Authorization"))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                url="https://api.github.com/repos/owner/repo/releases/assets/1",
+                code=401,
+                msg="unauthorized",
+                hdrs=Message(),
+                fp=None,
+            )
+        return _DownloadResponse(b"abc", 200, "OK")
+
+    monkeypatch.setattr(http.urllib.request, "urlopen", fake_urlopen)
+    http.http_download(
+        "https://api.github.com/repos/owner/repo/releases/assets/1",
+        target,
+        headers={"Authorization": "Bearer expired", "Accept": "application/json"},
+    )
+
+    assert target.read_bytes() == b"abc"
+    assert calls == ["Bearer expired", None]
