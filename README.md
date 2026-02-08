@@ -37,6 +37,7 @@ Adjust `patterns` when upstream changes release naming, and keep the list ordere
 
 For full first-time host setup (Aptly repository, passphrase-protected GPG key, `systemd-creds`, service and timer), see `docs/first-time-setup.md`.
 For manual Aptly operations (repo/snapshot/publish lifecycle), see `docs/aptly-usage.md`.
+For web serving examples (Caddy and Nginx), see `docs/http-server-config.md`.
 
 ## Running the Mirror
 ```bash

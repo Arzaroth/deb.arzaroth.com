@@ -65,6 +65,8 @@ sudo -u aptly aptly repo create -distribution=all -component=main upstream
 
 If it already exists, Aptly will report an error and you can continue.
 
+For web server configuration (Nginx/Caddy), see `docs/http-server-config.md`.
+
 ## 4) Prepare GPG agent for loopback pinentry
 
 ```bash
@@ -265,7 +267,18 @@ Environment=TMPDIR=/srv/www/arzaroth.com/deb/tmp
 
 Replace `YOUR_APTLY_UID` with `id -u aptly`.
 
-## 9) Optional: export public key for clients
+## 9) Install repository landing page
+
+Copy the provided HTML page to the published root so users can copy/paste
+installation commands from the browser.
+
+```bash
+sudo install -m 0644 /opt/deb-party/docs/repo-index.html /srv/www/arzaroth.com/deb/htdocs/index.html
+```
+
+Adjust `/opt/deb-party` if your checkout path is different.
+
+## 10) Optional: export public key for clients
 
 ```bash
 KEY_ID=YOUR_KEY_ID
