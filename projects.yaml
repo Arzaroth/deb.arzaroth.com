@@ -353,3 +353,21 @@ projects:
       - source: archive
         path: "**/uvx"
         dest: "usr/bin/uvx"
+
+  - name: atuin
+    repo: atuinsh/atuin
+    type: build
+    patterns:
+      - "^atuin-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^atuin-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: "**/README.md"
+        dest: "usr/share/doc/atuin/README"
+      - source: archive
+        path: "**/LICENSE"
+        dest: "usr/share/doc/atuin/LICENSE"
+      - source: archive
+        path: "**/CHANGELOG.md"
+        dest: "usr/share/doc/atuin/NEWS.gz"
+        gzip: true
