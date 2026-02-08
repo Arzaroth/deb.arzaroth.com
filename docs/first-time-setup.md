@@ -139,7 +139,7 @@ ExecStart=/usr/bin/gpg --batch --yes \
   --sign /dev/null
 
 # 2) Run mirror
-ExecStart="${DEB_PARTY_ROOT}/.venv/bin/python" -m apt_mirror \
+ExecStart=/opt/deb-party/.venv/bin/python -m apt_mirror \
   --config "${DEB_PARTY_ROOT}/projects.yaml" \
   --out "${SRV_FILE_ROOT}/tmp/mirror" \
   --arch amd64 --versions 5 \
@@ -185,6 +185,19 @@ sudo systemctl enable --now deb-party-mirror.timer
 sudo systemctl start deb-party-mirror.service
 sudo journalctl -u deb-party-mirror.service -n 200 --no-pager
 ```
+
+Verification notes:
+- The service is `Type=oneshot`, so a successful run ends as
+  `Active: inactive (dead)`.
+- Prefer checking recent logs to avoid confusion with older failures:
+
+```bash
+sudo systemctl status deb-party-mirror.service --no-pager -n 20
+sudo journalctl -u deb-party-mirror.service --since "10 minutes ago" --no-pager
+```
+
+- Aptly may print messages such as "please enter your passphrase when prompted"
+  even when `gpg-agent`/loopback mode already handled signing non-interactively.
 
 ## 8) Optional: export public key for clients
 
