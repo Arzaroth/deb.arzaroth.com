@@ -288,7 +288,7 @@
           <label class="tab-label" for="src-old">Classic style</label>
         </div>
         <pre class="tab-panel panel-new"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
-<span class="prompt">$ </span>cat <<EOF | sudo tee /etc/apt/sources.list.d/arzaroth.sources >/dev/null
+<span class="prompt">$ </span>cat &lt;&lt;EOF | sudo tee /etc/apt/sources.list.d/arzaroth.sources &gt;/dev/null
 Types: deb
 URIs: https://deb.arzaroth.com/
 Suites: all
@@ -299,7 +299,7 @@ EOF
 </code></pre>
         <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
 <span class="prompt">$ </span>echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
-<span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list >/dev/null
+<span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list &gt;/dev/null
 </code></pre>
       </article>
 

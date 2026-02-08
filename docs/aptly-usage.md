@@ -23,6 +23,12 @@ ENDPOINT=filesystem:local:.
 ARCHES=amd64
 ```
 
+For dual-arch publication, use:
+
+```bash
+ARCHES="amd64,arm64"
+```
+
 ## Reset to a clean state
 
 Use this when you want to wipe publish/snapshots/repo and recreate from scratch.
@@ -137,6 +143,9 @@ aptly publish list -raw
 
 First publish (when nothing exists yet):
 
+Tip: publish with both arches from the start (`amd64,arm64`) to avoid
+recreating the publication later.
+
 ```bash
 aptly publish snapshot \
   -component="${COMPONENT}" \
@@ -206,7 +215,7 @@ REPO=upstream
 DISTRIBUTION=all
 COMPONENT=main
 ENDPOINT=filesystem:local:.
-ARCHES=amd64
+ARCHES="amd64,arm64"
 
 aptly repo add "${REPO}" /srv/www/arzaroth.com/deb/tmp/mirror/*.deb
 
@@ -236,7 +245,7 @@ fi
 REPO=upstream
 DISTRIBUTION=all
 ENDPOINT=filesystem:local:.
-ARCHES=amd64
+ARCHES="amd64,arm64"
 KEY_ID=YOUR_KEY_ID
 
 SNAP="${REPO}-$(date +%Y%m%d-%H%M)"
@@ -247,6 +256,29 @@ aptly publish snapshot \
   -distribution="${DISTRIBUTION}" \
   -architectures="${ARCHES}" \
   "${SNAP}" \
+  "${ENDPOINT}"
+```
+
+## Migrating single-arch publish to dual-arch
+
+If your publication was initially created with only `amd64`, adding arm64
+packages to the repo is not enough; recreate publication metadata once:
+
+```bash
+KEY_ID=YOUR_KEY_ID
+ENDPOINT=filesystem:local:.
+DISTRIBUTION=all
+
+LATEST="$(aptly snapshot list -raw | grep '^upstream-' | sort | tail -n1)"
+
+aptly publish drop "${DISTRIBUTION}" "${ENDPOINT}" || true
+
+aptly publish snapshot \
+  -component=main \
+  -distribution="${DISTRIBUTION}" \
+  -architectures="amd64,arm64" \
+  -gpg-key="${KEY_ID}" \
+  "${LATEST}" \
   "${ENDPOINT}"
 ```
 
