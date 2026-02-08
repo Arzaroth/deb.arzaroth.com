@@ -30,6 +30,9 @@ def test_generate_index_from_files(tmp_path: Path):
         """
 config: {}
 projects:
+  - name: zoxide
+    repo: ajeetdsouza/zoxide
+    type: deb
   - name: bat
     repo: sharkdp/bat
     type: deb
@@ -48,3 +51,4 @@ projects:
 
     rendered = out.read_text(encoding="utf-8")
     assert "https://github.com/sharkdp/bat" in rendered
+    assert rendered.index("bat") < rendered.index("zoxide")

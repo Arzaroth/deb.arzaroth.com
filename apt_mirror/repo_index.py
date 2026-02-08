@@ -33,6 +33,7 @@ def render_index(template_path: Path, projects: list[dict[str, str]]) -> str:
 
 def generate_index(config_path: Path, template_path: Path, output_path: Path) -> None:
     _, loaded_projects = load_config_and_projects(config_path)
+    loaded_projects = sorted(loaded_projects, key=lambda project: project.name.lower())
     projects = [
         {
             "name": project.name,

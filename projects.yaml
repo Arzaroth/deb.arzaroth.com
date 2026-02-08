@@ -230,3 +230,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+
+  - name: uv
+    repo: astral-sh/uv
+    type: build
+    patterns:
+      - "^uv-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^uv-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: "**/uvx"
+        dest: "usr/bin/uvx"

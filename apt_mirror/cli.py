@@ -486,12 +486,12 @@ def mirror(
     type=click.Path(path_type=Path, dir_okay=False),
     default=default_template_path,
     show_default=True,
-    help="Template path used by --mode index",
+    help="Path to Jinja template used for index generation",
 )
 @click.option(
     "--index-out",
     type=click.Path(path_type=Path, dir_okay=False),
-    default=Path("docs/repo-index.html"),
+    default=Path("index.html"),
     show_default=True,
     help="Output HTML path",
 )
