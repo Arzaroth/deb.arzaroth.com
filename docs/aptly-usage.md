@@ -148,10 +148,13 @@ aptly publish snapshot \
 
 Switch an existing publication to a newer snapshot:
 
+Note: on Aptly 1.6.x, distribution is positional for `publish switch`
+(`aptly publish switch <distribution> [[<endpoint>:]<prefix>] <new-source>`),
+so there is no `-distribution` flag.
+
 ```bash
 aptly publish switch \
   -component="${COMPONENT}" \
-  -distribution="${DISTRIBUTION}" \
   -architectures="${ARCHES}" \
   "${ENDPOINT}" \
   "${DISTRIBUTION}" \
@@ -189,7 +192,6 @@ aptly publish snapshot \
 ```bash
 aptly publish switch \
   -component="${COMPONENT}" \
-  -distribution="${DISTRIBUTION}" \
   -architectures="${ARCHES}" \
   -gpg-key="${KEY_ID}" \
   "${ENDPOINT}" \
@@ -214,7 +216,6 @@ aptly snapshot create "${SNAPSHOT}" from repo "${REPO}"
 if aptly publish list -raw | awk '$1=="filesystem:local:." && $2=="'"${DISTRIBUTION}"'" {found=1} END{exit(found?0:1)}'; then
   aptly publish switch \
     -component="${COMPONENT}" \
-    -distribution="${DISTRIBUTION}" \
     -architectures="${ARCHES}" \
     "${ENDPOINT}" \
     "${DISTRIBUTION}" \

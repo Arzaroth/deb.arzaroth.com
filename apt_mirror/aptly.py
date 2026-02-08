@@ -66,11 +66,12 @@ def _publish_common_args(
     distribution: str,
     architectures: Iterable[str],
     gpg_key: str | None,
+    include_distribution: bool = True,
 ) -> list[str]:
     args: list[str] = []
     if component:
         args.append(f"-component={component}")
-    if distribution:
+    if include_distribution and distribution:
         args.append(f"-distribution={distribution}")
     arch_list = [arch for arch in architectures if arch]
     if arch_list:
@@ -103,7 +104,15 @@ def aptly_publish_switch_cli(
     gpg_key: str | None,
 ) -> None:
     cmd = ["aptly", "publish", "switch"]
-    cmd.extend(_publish_common_args(component, distribution, architectures, gpg_key))
+    cmd.extend(
+        _publish_common_args(
+            component,
+            distribution,
+            architectures,
+            gpg_key,
+            include_distribution=False,
+        )
+    )
     cmd.extend([endpoint, distribution, snapshot])
     subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
 

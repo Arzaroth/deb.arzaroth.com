@@ -104,6 +104,10 @@ Environment=HOME=/var/lib/aptly
 Environment=DEB_PARTY_ROOT=/opt/deb-party
 Environment=SRV_FILE_ROOT=/srv/www/arzaroth.com/deb
 Environment=GPG_SIGNING_KEY_FPR=YOUR_KEY_ID
+Environment=XDG_RUNTIME_DIR=/run/user/YOUR_APTLY_UID
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/YOUR_APTLY_UID/bus
+Environment=DOCKER_HOST=unix:///run/user/YOUR_APTLY_UID/docker.sock
+Environment=TMPDIR=/srv/www/arzaroth.com/deb/tmp
 
 # Encrypted passphrase credential
 LoadCredentialEncrypted=aptly-gpg-pass:/etc/credstore.encrypted/aptly-gpg-pass.cred
@@ -112,6 +116,10 @@ EOF
 
 Set `DEB_PARTY_ROOT` to your checked-out repo path if different, and set
 `GPG_SIGNING_KEY_FPR` to your real key id/fingerprint.
+Set `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`, and `DOCKER_HOST` for the
+`aptly` user (`id -u aptly` -> `/run/user/<uid>`).
+Keep `TMPDIR` under `SRV_FILE_ROOT` when `PrivateTmp=yes`, so Docker bind mounts
+can still access build directories.
 
 ## 7) systemd service + timer
 
@@ -138,11 +146,14 @@ ExecStart=/usr/bin/gpg --batch --yes \
   --output /dev/null \
   --sign /dev/null
 
+# 1b) Ensure Docker is reachable for build-mode projects
+ExecStartPre=/usr/bin/docker info
+
 # 2) Run mirror
 ExecStart=/opt/deb-party/.venv/bin/python -m apt_mirror \
   --config "${DEB_PARTY_ROOT}/projects.yaml" \
   --out "${SRV_FILE_ROOT}/tmp/mirror" \
-  --arch amd64 --versions 5 \
+  --arch amd64 --versions 5 --build-missing \
   --aptly-mode cli --aptly-repo upstream --aptly-endpoint filesystem:local:. \
   --aptly-component main --aptly-architectures amd64 --aptly-gpg-key "${GPG_SIGNING_KEY_FPR}"
 
@@ -199,7 +210,62 @@ sudo journalctl -u deb-party-mirror.service --since "10 minutes ago" --no-pager
 - Aptly may print messages such as "please enter your passphrase when prompted"
   even when `gpg-agent`/loopback mode already handled signing non-interactively.
 
-## 8) Optional: export public key for clients
+## 8) Rootless Docker for the `aptly` user
+
+`--build-missing` repackages build-mode projects and requires Docker access for
+the service user (`aptly`). This setup keeps Docker rootless for that user.
+
+```bash
+# Install rootless Docker prerequisites (package names may vary by distro)
+sudo apt install -y docker-ce-rootless-extras uidmap dbus-user-session slirp4netns fuse-overlayfs
+
+# Allow user namespaces for aptly
+grep -q '^aptly:' /etc/subuid || echo 'aptly:100000:65536' | sudo tee -a /etc/subuid
+grep -q '^aptly:' /etc/subgid || echo 'aptly:100000:65536' | sudo tee -a /etc/subgid
+
+# Keep a user runtime available without interactive login
+sudo loginctl enable-linger aptly
+
+# Install rootless dockerd for aptly
+APTLY_UID="$(id -u aptly)"
+sudo -u aptly env XDG_RUNTIME_DIR="/run/user/${APTLY_UID}" \
+  dockerd-rootless-setuptool.sh install
+
+# Start and enable the user-scoped Docker daemon
+sudo -u aptly env XDG_RUNTIME_DIR="/run/user/${APTLY_UID}" \
+  systemctl --user enable --now docker
+
+# Optional fallback if rootless Docker cannot create cgroup scopes
+sudo -u aptly install -d /var/lib/aptly/.config/docker
+sudo -u aptly tee /var/lib/aptly/.config/docker/daemon.json >/dev/null <<'EOF'
+{
+  "exec-opts": ["native.cgroupdriver=cgroupfs"]
+}
+EOF
+sudo -u aptly env XDG_RUNTIME_DIR="/run/user/${APTLY_UID}" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${APTLY_UID}/bus" \
+  systemctl --user restart docker
+
+# Verify Docker works as aptly
+sudo -u aptly env XDG_RUNTIME_DIR="/run/user/${APTLY_UID}" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${APTLY_UID}/bus" \
+  DOCKER_HOST="unix:///run/user/${APTLY_UID}/docker.sock" \
+  docker run --rm debian:bookworm true
+```
+
+Then set matching runtime variables in your service override:
+
+```ini
+[Service]
+Environment=XDG_RUNTIME_DIR=/run/user/YOUR_APTLY_UID
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/YOUR_APTLY_UID/bus
+Environment=DOCKER_HOST=unix:///run/user/YOUR_APTLY_UID/docker.sock
+Environment=TMPDIR=/srv/www/arzaroth.com/deb/tmp
+```
+
+Replace `YOUR_APTLY_UID` with `id -u aptly`.
+
+## 9) Optional: export public key for clients
 
 ```bash
 KEY_ID=YOUR_KEY_ID

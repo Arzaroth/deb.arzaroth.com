@@ -25,6 +25,16 @@ def test_publish_common_args_handles_optional_fields():
     assert "-gpg-key=ABC123" in args
 
 
+def test_publish_common_args_can_skip_distribution_flag():
+    args = aptly._publish_common_args(
+        "main", "stable", ["amd64"], "ABC123", include_distribution=False
+    )
+    assert "-component=main" in args
+    assert "-distribution=stable" not in args
+    assert "-architectures=amd64" in args
+    assert "-gpg-key=ABC123" in args
+
+
 def test_make_snapshot_name_uses_utc(monkeypatch):
     fake_now = datetime(2024, 1, 2, 3, 4, 5, 123456, tzinfo=timezone.utc)
 
@@ -219,7 +229,12 @@ def test_additional_cli_helpers_call_subprocess(monkeypatch, tmp_path: Path):
     assert "stable" in raw
     assert any(call[0][:3] == ["aptly", "publish", "update"] for call in calls)
     assert any(call[0][:3] == ["aptly", "snapshot", "create"] for call in calls)
-    assert any(call[0][:3] == ["aptly", "publish", "switch"] for call in calls)
+    switch_calls = [
+        call for call in calls if call[0][:3] == ["aptly", "publish", "switch"]
+    ]
+    assert switch_calls
+    switch_cmd = switch_calls[0][0]
+    assert "-distribution=stable" not in switch_cmd
 
 
 def test_aptly_api_upload_and_import(monkeypatch, tmp_path: Path):
