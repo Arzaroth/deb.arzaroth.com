@@ -94,7 +94,7 @@ def test_process_project_deb_downloads_and_prunes(monkeypatch, tmp_path: Path):
 def test_process_project_build_uses_repackaging(monkeypatch, tmp_path: Path):
     release: GitHubRelease = {"tag_name": "v2.4.1", "name": "Tool 2.4.1"}
     project = Project(name="tool", repo="owner/tool", type="build", patterns=None)
-    built_deb = tmp_path / "tool_2.4.1_amd64.deb"
+    built_deb = tmp_path / "tool_2.4.1-1_amd64.deb"
     calls = []
 
     monkeypatch.setattr(
@@ -119,7 +119,7 @@ def test_process_project_build_uses_repackaging(monkeypatch, tmp_path: Path):
 
     assert result == built_deb
     assert len(calls) == 1
-    assert calls[0]["version"] == "2.4.1"
+    assert calls[0]["version"] == "2.4.1-1"
     assert calls[0]["description"] == "Tool 2.4.1"
 
 
@@ -225,6 +225,20 @@ def test_process_project_no_release_and_up_to_date(monkeypatch, tmp_path: Path):
         "latest_release",
         lambda repo, include_prereleases: {"tag_name": "v1.0.0", "assets": []},
     )
+    assert (
+        pipeline.process_project(
+            project,
+            "amd64",
+            tmp_path,
+            keep_versions=1,
+            include_prereleases=False,
+            build_missing=False,
+        )
+        is None
+    )
+
+    revised = tmp_path / "tool_1.0.0-1_amd64.deb"
+    revised.write_bytes(b"x")
     assert (
         pipeline.process_project(
             project,

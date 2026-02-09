@@ -36,6 +36,7 @@ def _opts(
         aptly_gpg_key=None,
         no_publish=no_publish,
         maintainer_email="deb-party <deb@arzaroth.com>",
+        build_debian_revision=1,
     )
 
 
@@ -121,6 +122,7 @@ def test_process_projects_handles_success_errors_and_api(monkeypatch, tmp_path: 
         include_prereleases,
         build_missing,
         maintainer,
+        build_debian_revision,
     ):
         out = outputs[proj.name]
         if isinstance(out, Exception):

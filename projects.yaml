@@ -18,6 +18,9 @@ config:
   # Number of versions to keep per project (default)
   default_versions: 5
 
+  # Debian revision appended to repackaged/build project versions (e.g. 1.2.3-1)
+  build_debian_revision: 1
+
   # Keyring package metadata used by `apt-mirror keyring` and index generation
   keyring_package: "arzaroth-archive-keyring"
   keyring_version: "1.0.0"

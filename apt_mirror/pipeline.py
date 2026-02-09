@@ -48,6 +48,19 @@ def parse_version_from_name(name: str) -> str | None:
     return match.group("ver").lstrip("v")
 
 
+def strip_debian_revision(version: str) -> str:
+    head, sep, tail = version.rpartition("-")
+    if sep and tail.isdigit():
+        return head
+    return version
+
+
+def with_debian_revision(version: str, revision: int) -> str:
+    if revision < 1 or "-" in version:
+        return version
+    return f"{version}-{revision}"
+
+
 def discover_local_versions(
     project: str, out_dir: Path, arch: str
 ) -> list[tuple[VersionTuple, Path]]:
@@ -131,8 +144,8 @@ class ProjectContext:
     out_dir: Path
     release: GitHubRelease
     tag: str | None
+    build_version: str | None
     local_versions: list[tuple[VersionTuple, Path]]
-    latest_tuple: VersionTuple | None
     maintainer: str
 
     @property
@@ -141,9 +154,14 @@ class ProjectContext:
 
     @property
     def have_latest(self) -> bool:
-        if self.latest_tuple is None:
+        if self.tag is None:
             return False
-        return any(version == self.latest_tuple for version, _ in self.local_versions)
+        latest_base = strip_debian_revision(self.tag)
+        for _, path in self.local_versions:
+            local = parse_version_from_name(path.name)
+            if local and strip_debian_revision(local) == latest_base:
+                return True
+        return False
 
     @property
     def version_label(self) -> str:
@@ -225,7 +243,7 @@ def _process_build_project(
         release=context.release,
         arch=context.arch,
         out_dir=context.out_dir,
-        version=context.version_label,
+        version=context.build_version or context.version_label,
         description=description,
         asset=asset,
         patterns=project.patterns,
@@ -248,6 +266,7 @@ def process_project(
     include_prereleases: bool,
     build_missing: bool,
     maintainer: str = "deb-party <deb@arzaroth.com>",
+    build_debian_revision: int = 1,
 ) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -259,7 +278,15 @@ def process_project(
 
     tag_value = release.get("tag_name")
     sanitized_tag = str(tag_value).lstrip("v") if tag_value is not None else None
-    latest_tuple = parse_version_tuple(sanitized_tag) if sanitized_tag else None
+    build_version = (
+        with_debian_revision(sanitized_tag, build_debian_revision)
+        if sanitized_tag and proj.type in {"build"}
+        else (
+            with_debian_revision(sanitized_tag, build_debian_revision)
+            if sanitized_tag and proj.type == "deb" and proj.build_fallback
+            else None
+        )
+    )
     local_versions = discover_local_versions(proj.name, out_dir, arch)
 
     context = ProjectContext(
@@ -268,8 +295,8 @@ def process_project(
         out_dir=out_dir,
         release=release,
         tag=sanitized_tag,
+        build_version=build_version,
         local_versions=local_versions,
-        latest_tuple=latest_tuple,
         maintainer=maintainer,
     )
 

@@ -64,6 +64,7 @@ class CliOptions:
     aptly_gpg_key: str | None
     no_publish: bool
     maintainer_email: str
+    build_debian_revision: int
 
 
 @attr.frozen
@@ -120,6 +121,7 @@ def _process_projects(
                 opts.include_prereleases,
                 opts.build_missing,
                 maintainer=opts.maintainer_email,
+                build_debian_revision=opts.build_debian_revision,
             )
         except subprocess.CalledProcessError as exc:
             console.print(f"  [red]✗[/red] subprocess failed ({exc.cmd}): {exc}")
@@ -246,6 +248,7 @@ def _build_cli_options(
         aptly_gpg_key=invocation.aptly_gpg_key,
         no_publish=invocation.no_publish,
         maintainer_email="deb-party <deb@arzaroth.com>",
+        build_debian_revision=1,
     )
 
 
@@ -346,7 +349,11 @@ def _execute_cli(invocation: CliInvocation) -> None:
     config, selected = _load_selected_projects(
         invocation.config_path, invocation.only, invocation.skip
     )
-    options = attr.evolve(options, maintainer_email=config.maintainer_email)
+    options = attr.evolve(
+        options,
+        maintainer_email=config.maintainer_email,
+        build_debian_revision=config.build_debian_revision,
+    )
     if not selected:
         raise click.ClickException("No projects to process after filters")
 

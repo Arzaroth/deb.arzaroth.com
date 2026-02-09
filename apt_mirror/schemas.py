@@ -8,6 +8,7 @@ config:
   http_timeout: num(required=False)
   subprocess_timeout: int(required=False)
   default_versions: int(required=False)
+  build_debian_revision: int(required=False)
   keyring_package: str(required=False)
   keyring_version: str(required=False)
 
@@ -45,6 +46,7 @@ JSON_SCHEMA = {
                 "http_timeout": {"type": "number"},
                 "subprocess_timeout": {"type": "integer"},
                 "default_versions": {"type": "integer"},
+                "build_debian_revision": {"type": "integer"},
                 "keyring_package": {"type": "string"},
                 "keyring_version": {"type": "string"},
             },
