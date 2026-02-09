@@ -377,3 +377,10 @@ projects:
     type: deb
     patterns:
       - "rclone-.*-linux-{arch}\\.deb$"
+
+  - name: fastfetch
+    repo: fastfetch-cli/fastfetch
+    type: deb
+    patterns:
+      - "fastfetch-linux-{arch}\\.deb$"
+      - "fastfetch-linux-{arch}-polyfilled\\.deb$"
