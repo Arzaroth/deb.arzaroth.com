@@ -63,6 +63,7 @@ class CliOptions:
     aptly_architectures: tuple[str, ...]
     aptly_gpg_key: str | None
     no_publish: bool
+    maintainer_email: str
 
 
 @attr.frozen
@@ -118,6 +119,7 @@ def _process_projects(
                 opts.versions,
                 opts.include_prereleases,
                 opts.build_missing,
+                maintainer=opts.maintainer_email,
             )
         except subprocess.CalledProcessError as exc:
             console.print(f"  [red]✗[/red] subprocess failed ({exc.cmd}): {exc}")
@@ -243,6 +245,7 @@ def _build_cli_options(
         aptly_architectures=tuple(publish_arch_list),
         aptly_gpg_key=invocation.aptly_gpg_key,
         no_publish=invocation.no_publish,
+        maintainer_email="deb-party <deb@arzaroth.com>",
     )
 
 
@@ -343,6 +346,7 @@ def _execute_cli(invocation: CliInvocation) -> None:
     config, selected = _load_selected_projects(
         invocation.config_path, invocation.only, invocation.skip
     )
+    options = attr.evolve(options, maintainer_email=config.maintainer_email)
     if not selected:
         raise click.ClickException("No projects to process after filters")
 

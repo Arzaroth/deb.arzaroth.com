@@ -35,6 +35,7 @@ def _opts(
         aptly_architectures=aptly_architectures,
         aptly_gpg_key=None,
         no_publish=no_publish,
+        maintainer_email="deb-party <deb@arzaroth.com>",
     )
 
 
@@ -113,7 +114,13 @@ def test_process_projects_handles_success_errors_and_api(monkeypatch, tmp_path: 
     uploads = []
 
     def fake_process_project(
-        proj, arch, out_dir, versions, include_prereleases, build_missing
+        proj,
+        arch,
+        out_dir,
+        versions,
+        include_prereleases,
+        build_missing,
+        maintainer,
     ):
         out = outputs[proj.name]
         if isinstance(out, Exception):
@@ -304,6 +311,31 @@ def test_recover_cli_publish_handles_errors(monkeypatch):
     )
     cli._recover_cli_publish(_opts())
     assert any("unable to inspect aptly publish state" in str(line) for line in prints)
+
+
+def test_recover_cli_publish_noop_and_switch_failure(monkeypatch):
+    prints = []
+    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
+    monkeypatch.setattr(cli, "aptly_latest_snapshot_for_repo", lambda repo: "same-snap")
+    monkeypatch.setattr(
+        cli,
+        "aptly_publish_current_snapshot_cli",
+        lambda endpoint, dist, component: "same-snap",
+    )
+    monkeypatch.setattr(
+        cli,
+        "aptly_publish_switch_cli",
+        lambda *args: (_ for _ in ()).throw(
+            subprocess.CalledProcessError(1, ["aptly"])
+        ),
+    )
+
+    cli._recover_cli_publish(_opts())
+    assert not any("unable to switch stale publication" in str(line) for line in prints)
+
+    monkeypatch.setattr(cli, "aptly_latest_snapshot_for_repo", lambda repo: "new-snap")
+    cli._recover_cli_publish(_opts())
+    assert any("unable to switch stale publication" in str(line) for line in prints)
 
 
 def test_publish_new_debs_no_publish_and_api_error(monkeypatch):

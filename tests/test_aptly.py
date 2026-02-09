@@ -125,6 +125,36 @@ def test_aptly_publish_current_snapshot_cli_parses_publish_list(monkeypatch):
     assert snapshot == "upstream-20260208-041300-773304"
 
 
+def test_aptly_snapshot_list_raw_and_publish_current_snapshot_no_match(monkeypatch):
+    calls = []
+
+    class Result:
+        stdout = "snap-1\nsnap-2\n"
+
+    def fake_run(cmd, check, capture_output, text, timeout):
+        calls.append((cmd, check, capture_output, text, timeout))
+        return Result()
+
+    monkeypatch.setattr(aptly.subprocess, "run", fake_run)
+    raw = aptly.aptly_snapshot_list_raw()
+    assert "snap-1" in raw
+    assert calls and calls[0][0][:3] == ["aptly", "snapshot", "list"]
+
+    class PublishResult:
+        stdout = (
+            "Published repositories:\n"
+            " * filesystem:local:. testing [amd64] publishes {main: [snap-1]: Snapshot from local repo [upstream]}\n"
+        )
+
+    monkeypatch.setattr(
+        aptly.subprocess, "run", lambda *args, **kwargs: PublishResult()
+    )
+    snapshot = aptly.aptly_publish_current_snapshot_cli(
+        "filesystem:local:.", "all", "main"
+    )
+    assert snapshot is None
+
+
 def test_aptly_publish_snapshot_cli_builds_expected_command(monkeypatch):
     calls = []
 

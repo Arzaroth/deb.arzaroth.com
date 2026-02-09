@@ -27,7 +27,7 @@ def test_build_keyring_deb_with_binary_key(monkeypatch, tmp_path: Path):
         out_dir=tmp_path,
         version="1.0.0",
         package_name="arzaroth-archive-keyring",
-        maintainer="deb-party <maintainers@example.invalid>",
+        maintainer="deb-party <deb@arzaroth.com>",
         description="Archive keyring",
     )
 
@@ -59,7 +59,7 @@ def test_build_keyring_deb_dearmors_ascii_key(monkeypatch, tmp_path: Path):
         out_dir=tmp_path,
         version="1.0.0",
         package_name="arzaroth-archive-keyring",
-        maintainer="deb-party <maintainers@example.invalid>",
+        maintainer="deb-party <deb@arzaroth.com>",
         description="Archive keyring",
     )
 
@@ -76,7 +76,7 @@ def test_build_keyring_deb_returns_existing_file(tmp_path: Path):
         out_dir=tmp_path,
         version="1.0.0",
         package_name="arzaroth-archive-keyring",
-        maintainer="deb-party <maintainers@example.invalid>",
+        maintainer="deb-party <deb@arzaroth.com>",
         description="Archive keyring",
     )
 

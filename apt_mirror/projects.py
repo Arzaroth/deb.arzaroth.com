@@ -41,7 +41,7 @@ class Project:
 class Config:
     """Global configuration from YAML config file."""
 
-    maintainer_email: str = "deb-party <maintainers@example.invalid>"
+    maintainer_email: str = "deb-party <deb@arzaroth.com>"
     docker_image: str = "debian:bookworm"
     http_timeout: float = 60.0
     subprocess_timeout: int = 300
@@ -91,7 +91,7 @@ def load_config_and_projects(
     config_data = data.get("config", {})
     config = Config(
         maintainer_email=config_data.get(
-            "maintainer_email", "deb-party <maintainers@example.invalid>"
+            "maintainer_email", "deb-party <deb@arzaroth.com>"
         ),
         docker_image=config_data.get("docker_image", "debian:bookworm"),
         http_timeout=float(config_data.get("http_timeout", 60.0)),

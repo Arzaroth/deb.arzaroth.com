@@ -4,7 +4,7 @@
 # Global configuration settings
 config:
   # Maintainer email for generated .deb packages
-  maintainer_email: "Arzaroth <lekva@arzaroth.com>"
+  maintainer_email: "deb-party <deb@arzaroth.com>"
   
   # Docker image used for building .deb packages
   docker_image: "debian:bookworm"
@@ -204,8 +204,14 @@ projects:
         path: "**/doc/CHANGELOG.md"
         dest: "usr/share/doc/xh/NEWS.gz"
         gzip: true
-      - source: archive
-        path: "**/LICENSE"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: xh
+          Source: https://github.com/ducaale/xh
+          Copyright: ducaale <sharaf.13@hotmail.com>
+          License: MIT
+          {include("**/LICENSE")}
         dest: "usr/share/doc/xh/copyright"
 
   - name: numbat
@@ -244,6 +250,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: zellij
+          Source: https://github.com/zellij-org/zellij
+          Copyright: Aram Drevekenin <aram@poor.dev>
+          License: MIT
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: sd
     repo: chmln/sd
@@ -270,6 +284,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: sd
+          Source: https://github.com/chmln/sd
+          Copyright: Gregory <gregory.mkv@gmail.com>
+          License: MIT
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: procs
     repo: dalance/procs
@@ -289,6 +311,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: procs
+          Source: https://github.com/dalance/procs
+          Copyright: dalance <dalance@gmail.com>
+          License: MIT
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: ouch
     repo: ouch-org/ouch
@@ -324,6 +354,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: ouch
+          Source: https://github.com/ouch-org/ouch
+          Copyright: João Marcos <marcospb19@hotmail.com>, Vinícius Rodrigues Miguel <vrmiguel99@gmail.com>
+          License: MIT
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: tealdeer
     repo: tealdeer-rs/tealdeer
@@ -346,6 +384,14 @@ projects:
       - source: repo
         path: README.md
         dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: tealdeer
+          Source: https://github.com/tealdeer-rs/tealdeer
+          Copyright: Danilo Bargen <mail@dbrgn.ch>, Niklas Mohrin <dev@niklasmohrin.de>
+          License: MIT OR Apache-2.0
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: uv
     repo: astral-sh/uv
@@ -357,6 +403,14 @@ projects:
       - source: archive
         path: "**/uvx"
         dest: "usr/bin/uvx"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: uv
+          Source: https://github.com/astral-sh/uv
+          Copyright: Astral Software Inc. <hey@astral.sh>
+          License: MIT OR Apache-2.0
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: atuin
     repo: atuinsh/atuin
@@ -375,6 +429,14 @@ projects:
         path: "**/CHANGELOG.md"
         dest: "usr/share/doc/atuin/NEWS.gz"
         gzip: true
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: atuin
+          Source: https://github.com/atuinsh/atuin
+          Copyright: Ellie Huxtable <ellie@atuin.sh>
+          License: MIT
+        dest: "usr/share/doc/atuin/copyright"
 
   - name: rclone
     repo: rclone/rclone

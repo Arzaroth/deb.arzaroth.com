@@ -1,8 +1,11 @@
 import os
+import runpy
 import sys
 import tarfile
 import zipfile
 import gzip
+import ast
+from unittest.mock import patch
 from pathlib import Path
 from typing import Any, List, cast
 
@@ -34,6 +37,7 @@ def test_apply_extra_files_supports_placeholders(
     tmp_path: Path, tmp_payload: Path, monkeypatch
 ):
     (tmp_payload / "README.md").write_text("readme", encoding="utf-8")
+    (tmp_payload / "LICENSE").write_text("MIT License\n", encoding="utf-8")
 
     pkg_dir = tmp_path / "pkg"
     release: GitHubRelease = {"tag_name": "v1.0.0"}
@@ -47,7 +51,7 @@ def test_apply_extra_files_supports_placeholders(
         ),
         ExtraFile(
             source="raw",
-            path="Format: https://example.invalid/copyright\nLicense: MIT\n",
+            path='Format: https://example.invalid/copyright\nLicense: MIT\n\n{include("LICENSE")}\n',
             dest="usr/share/doc/{package}/copyright",
         ),
     ]
@@ -72,7 +76,9 @@ def test_apply_extra_files_supports_placeholders(
     doc_dir = pkg_dir / "usr/share/doc/tool-musl"
     assert (doc_dir / "README.md").exists()
     assert (doc_dir / "LICENSE").exists()
-    assert (doc_dir / "copyright").read_text(encoding="utf-8").startswith("Format:")
+    rendered = (doc_dir / "copyright").read_text(encoding="utf-8")
+    assert rendered.startswith("Format:")
+    assert "MIT License" in rendered
 
 
 def test_apply_extra_files_supports_symlink_and_gzip(tmp_path: Path, tmp_payload: Path):
@@ -363,11 +369,22 @@ def test_prepare_payload_and_find_primary_binary_fallback(tmp_path: Path):
 
 def test_write_control_file_writes_expected_fields(tmp_path: Path):
     control_dir = tmp_path / "DEBIAN"
-    package.write_control_file(control_dir, "tool", "1.2.3", "amd64", "desc")
+    package.write_control_file(
+        control_dir,
+        "tool",
+        "1.2.3",
+        "amd64",
+        "desc",
+        maintainer="deb-party <deb@arzaroth.com>",
+        homepage="https://github.com/owner/tool",
+    )
     content = (control_dir / "control").read_text(encoding="utf-8")
     assert "Package: tool" in content
     assert "Version: 1.2.3" in content
     assert "Architecture: amd64" in content
+    assert "Maintainer: deb-party <deb@arzaroth.com>" in content
+    assert "Homepage: https://github.com/owner/tool" in content
+    assert "repackaged from upstream release artifacts" in content
 
 
 def test_apply_extra_files_unknown_source_logs_warning(tmp_path: Path, capsys):
@@ -682,3 +699,141 @@ def test_find_primary_binary_sorted_fallback_and_gather_stat_race(tmp_path: Path
 
     candidates = package._gather_executable_candidates(cast(Any, FakeRoot()))
     assert len(candidates) == 1
+
+
+def test_t_string_include_helpers_and_edge_paths(monkeypatch, tmp_path: Path, capsys):
+    call = ast.parse('include("LICENSE")', mode="eval").body
+    assert package._parse_include_call(call) == package.IncludeRef("LICENSE")
+    assert (
+        package._parse_include_call(ast.parse('other("LICENSE")', mode="eval").body)
+        is None
+    )
+    assert (
+        package._parse_include_call(ast.parse('include("a", "b")', mode="eval").body)
+        is None
+    )
+    assert (
+        package._parse_include_call(ast.parse('include(path="a")', mode="eval").body)
+        is None
+    )
+    assert (
+        package._parse_include_call(ast.parse("include(1)", mode="eval").body) is None
+    )
+
+    assert package._extract_conversion(-1) is None
+    assert package._extract_conversion(ord("a")) == "a"
+    assert package._extract_conversion(ord("r")) == "r"
+    assert package._extract_conversion(ord("s")) == "s"
+    assert package._extract_conversion(ord("x")) is None
+
+    assert package._extract_format_spec(None) == ""
+    assert package._extract_format_spec(ast.parse("1", mode="eval").body) == ""
+    parsed_nested = cast(Any, ast.parse('f"{x:{y}}"', mode="eval").body)
+    nested = parsed_nested.values[0].format_spec
+    assert package._extract_format_spec(nested) == ""
+
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    rendered = package._inject_raw_path_content(
+        "tool", payload, 'A {include("LICENSE")} B'
+    )
+    assert rendered == "A MIT\n B"
+
+    missing = package._inject_raw_path_content("tool", payload, 'A {include("NOPE")} B')
+    assert '{include("NOPE")}' in missing
+    assert "raw include not found" in capsys.readouterr().err
+
+    unsupported = package._inject_raw_path_content("tool", payload, "A {1 + 1} B")
+    assert "{1 + 1}" in unsupported
+    assert "unsupported t-string expression" in capsys.readouterr().err
+
+    templ = package.Template("x", package.Interpolation(123, "n", None, ""), "y")
+    monkeypatch.setattr(package, "_parse_raw_t_template", lambda _p, _r: templ)
+    assert package._inject_raw_path_content("tool", payload, "ignored") == "x123y"
+
+
+def test_parse_raw_t_template_fallback_branches(monkeypatch):
+    expr = ast.Expression(body=ast.Constant(value="raw"))
+    with patch.object(package.ast, "parse", lambda *_a, **_k: expr):
+        fallback = package._parse_raw_t_template("tool", "raw")
+    assert fallback.strings == ("raw",)
+
+
+def test_main_module_executes_entrypoint(monkeypatch):
+    called: list[bool] = []
+    monkeypatch.setattr("apt_mirror.cli.main", lambda: called.append(True))
+    runpy.run_module("apt_mirror.__main__", run_name="__main__")
+    assert called == [True]
+
+
+def test_package_remaining_branch_coverage(monkeypatch, tmp_path: Path, capsys):
+    assert package._gzip_file_in_place(tmp_path / "missing.gz") is False
+
+    src = tmp_path / "x.gz"
+    src.write_text("content", encoding="utf-8")
+
+    def fail_move(_a, _b):
+        raise RuntimeError("move failed")
+
+    monkeypatch.setattr(package.shutil, "move", fail_move)
+    with pytest.raises(RuntimeError):
+        package._gzip_file_in_place(src)
+    assert not (tmp_path / "x.gz.tmp").exists()
+
+    fmt_node = (
+        cast(Any, ast.parse('f"{x:abc}"', mode="eval").body).values[0].format_spec
+    )
+    assert package._extract_format_spec(fmt_node) == "abc"
+
+    template_cls = getattr(ast, "TemplateStr")
+    weird_expr = ast.Expression(
+        body=template_cls(values=[ast.Name(id="x", ctx=ast.Load())])
+    )
+    with patch.object(package.ast, "parse", lambda *_a, **_k: weird_expr):
+        weird = package._parse_raw_t_template("tool", "ignored")
+    assert "Name(id='x'" in weird.strings[0]
+
+    empty_expr = ast.Expression(body=template_cls(values=[]))
+    with patch.object(package.ast, "parse", lambda *_a, **_k: empty_expr):
+        empty = package._parse_raw_t_template("tool", "")
+    assert empty.strings == ("",)
+
+    payload_root = tmp_path / "payload"
+    payload_root.mkdir()
+    pkg_dir = tmp_path / "pkg"
+    existing = pkg_dir / "usr/bin/xhs"
+    existing.parent.mkdir(parents=True, exist_ok=True)
+    existing.write_text("old", encoding="utf-8")
+    package.apply_extra_files(
+        project_name="tool",
+        payload_root=payload_root,
+        extra_files=[
+            ExtraFile(source="archive", path="tool", dest="usr/bin/xhs", mode="symlink")
+        ],
+        pkg_dir=pkg_dir,
+        release={"tag_name": "v1"},
+        repo="owner/tool",
+        scratch_dir=tmp_path / "scratch",
+        arch="amd64",
+        package_name="tool",
+    )
+    assert existing.is_symlink()
+
+    monkeypatch.setattr(package, "_gzip_file_in_place", lambda _p: False)
+    package.apply_extra_files(
+        project_name="tool",
+        payload_root=payload_root,
+        extra_files=[
+            ExtraFile(
+                source="raw", path="abc", dest="usr/share/doc/tool/NEWS.gz", gzip=True
+            )
+        ],
+        pkg_dir=pkg_dir,
+        release={"tag_name": "v1"},
+        repo="owner/tool",
+        scratch_dir=tmp_path / "scratch",
+        arch="amd64",
+        package_name="tool",
+    )
+    assert "unable to gzip extra file" in capsys.readouterr().err

@@ -133,6 +133,7 @@ class ProjectContext:
     tag: str | None
     local_versions: list[tuple[VersionTuple, Path]]
     latest_tuple: VersionTuple | None
+    maintainer: str
 
     @property
     def tag_display(self) -> str:
@@ -231,6 +232,7 @@ def _process_build_project(
         extra_files=project.extra_files,
         repo=project.repo,
         musl=musl_hint,
+        maintainer=context.maintainer,
     )
 
     if deb_path is None:
@@ -245,6 +247,7 @@ def process_project(
     keep_versions: int,
     include_prereleases: bool,
     build_missing: bool,
+    maintainer: str = "deb-party <deb@arzaroth.com>",
 ) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -267,6 +270,7 @@ def process_project(
         tag=sanitized_tag,
         local_versions=local_versions,
         latest_tuple=latest_tuple,
+        maintainer=maintainer,
     )
 
     if context.have_latest:

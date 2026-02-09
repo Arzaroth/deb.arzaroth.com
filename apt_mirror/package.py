@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import shutil
 import stat
 import subprocess
@@ -11,8 +12,11 @@ import tempfile
 import zipfile
 import gzip
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from string.templatelib import Interpolation, Template
+from typing import Literal
 
 from .arch import arch_variants, canonical_arch, prefer_key
 from .constants import ARCHIVE_EXTS, DOCKER_IMAGE, SUBPROCESS_TIMEOUT
@@ -166,6 +170,8 @@ def write_control_file(
     version: str,
     arch: str,
     description: str = "",
+    maintainer: str = "deb-party <deb@arzaroth.com>",
+    homepage: str | None = None,
 ) -> None:
     control_dir.mkdir(parents=True, exist_ok=True)
     content = [
@@ -174,10 +180,15 @@ def write_control_file(
         "Section: utils",
         "Priority: optional",
         f"Architecture: {arch}",
-        "Maintainer: deb-party <maintainers@example.invalid>",
-        f"Description: {description or package_name} packaged from upstream binary",
+        f"Maintainer: {maintainer}",
+        (
+            f"Description: {description or package_name} "
+            "(repackaged from upstream release artifacts)"
+        ),
         "",
     ]
+    if homepage:
+        content.insert(6, f"Homepage: {homepage}")
     (control_dir / "control").write_text("\n".join(content), encoding="utf-8")
 
 
@@ -302,6 +313,121 @@ def _copy_repo_entry(
     return False
 
 
+@dataclass(slots=True, frozen=True)
+class IncludeRef:
+    pattern: str
+
+
+def _parse_include_call(node: ast.AST) -> IncludeRef | None:
+    if not isinstance(node, ast.Call):
+        return None
+    if not isinstance(node.func, ast.Name) or node.func.id != "include":
+        return None
+    if node.keywords or len(node.args) != 1:
+        return None
+    arg = node.args[0]
+    if not isinstance(arg, ast.Constant) or not isinstance(arg.value, str):
+        return None
+    return IncludeRef(arg.value)
+
+
+def _extract_conversion(value: int) -> Literal["a", "r", "s"] | None:
+    if value < 0:
+        return None
+    conv = chr(value)
+    if conv == "a":
+        return "a"
+    if conv == "r":
+        return "r"
+    if conv == "s":
+        return "s"
+    return None
+
+
+def _extract_format_spec(node: ast.expr | None) -> str:
+    if node is None:
+        return ""
+    if not isinstance(node, ast.JoinedStr):
+        return ""
+    parts: list[str] = []
+    for value in node.values:
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            parts.append(value.value)
+        else:
+            return ""
+    return "".join(parts)
+
+
+def _parse_raw_t_template(project_name: str, raw_text: str) -> Template:
+    escaped = raw_text.replace("\\", "\\\\").replace("'''", "\\'\\'\\'")
+    parsed = ast.parse(f"t'''{escaped}'''", mode="eval")
+    if not isinstance(parsed, ast.Expression) or not isinstance(
+        parsed.body, ast.TemplateStr
+    ):
+        return Template(raw_text)
+
+    template_parts: list[str | Interpolation] = []
+    for value in parsed.body.values:
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            template_parts.append(value.value)
+            continue
+
+        if isinstance(value, ast.Interpolation):
+            include_ref = _parse_include_call(value.value)
+            expression = value.str if value.str else ""
+            conversion = _extract_conversion(value.conversion)
+            format_spec = _extract_format_spec(value.format_spec)
+
+            if include_ref is None:
+                print(
+                    f"[{project_name}] ! unsupported t-string expression: {expression}",
+                    file=sys.stderr,
+                )
+                template_parts.append("{" + expression + "}")
+                continue
+
+            template_parts.append(
+                Interpolation(include_ref, expression, conversion, format_spec)
+            )
+            continue
+
+        template_parts.append(str(value))
+
+    if not template_parts:
+        return Template("")
+    return Template(*template_parts)
+
+
+def _inject_raw_path_content(
+    project_name: str,
+    payload_root: Path,
+    raw_text: str,
+) -> str:
+    template = _parse_raw_t_template(project_name, raw_text)
+    rendered_parts: list[str] = []
+    for idx, string_part in enumerate(template.strings):
+        rendered_parts.append(string_part)
+        if idx >= len(template.interpolations):
+            continue
+
+        interpolation = template.interpolations[idx]
+        value = interpolation.value
+        if isinstance(value, IncludeRef):
+            src_path = _resolve_payload_candidate(payload_root, value.pattern)
+            if src_path is None or not src_path.is_file():
+                print(
+                    f"[{project_name}] ! raw include not found: {value.pattern}",
+                    file=sys.stderr,
+                )
+                rendered_parts.append("{" + interpolation.expression + "}")
+                continue
+            rendered_parts.append(src_path.read_text(encoding="utf-8"))
+            continue
+
+        rendered_parts.append(str(value))
+    return "".join(rendered_parts)
+
+
 def apply_extra_files(
     project_name: str,
     payload_root: Path,
@@ -355,7 +481,9 @@ def apply_extra_files(
                 scratch_dir,
             )
         elif source == "raw":
-            dest_path.write_text(entry.path, encoding="utf-8")
+            raw_text = path_candidates[0]
+            rendered = _inject_raw_path_content(project_name, payload_root, raw_text)
+            dest_path.write_text(rendered, encoding="utf-8")
             copied = True
         else:
             print(
@@ -486,6 +614,7 @@ def _write_standard_metadata(
     package_name: str,
     version: str,
     release: GitHubRelease,
+    maintainer: str,
 ) -> None:
     timestamp = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
     changelog_file = doc_dir / "changelog.Debian"
@@ -493,7 +622,7 @@ def _write_standard_metadata(
         (
             f"{package_name} ({version}) unstable; urgency=medium\n\n"
             "  * Repackaged upstream release.\n\n"
-            f" -- deb-party <maintainers@example.invalid>  {timestamp}\n"
+            f" -- {maintainer}  {timestamp}\n"
         ),
         encoding="utf-8",
     )
@@ -523,6 +652,7 @@ def build_deb_from_release(
     extra_files: list[ExtraFile] | None = None,
     repo: str | None = None,
     musl: bool = False,
+    maintainer: str = "deb-party <deb@arzaroth.com>",
 ) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -558,7 +688,7 @@ def build_deb_from_release(
 
         doc_dir = _prepare_doc_dir(pkg_dir, package_name)
         _copy_doc_files(payload_root, doc_dir)
-        _write_standard_metadata(doc_dir, package_name, version, release)
+        _write_standard_metadata(doc_dir, package_name, version, release, maintainer)
 
         apply_extra_files(
             project_name=project_name,
@@ -578,6 +708,8 @@ def build_deb_from_release(
             version=version,
             arch=canonical_arch(arch),
             description=description,
+            maintainer=maintainer,
+            homepage=f"https://github.com/{repo}" if repo else None,
         )
 
         deb_tmp = docker_dpkg_build(tmp_path, pkg_dir)
