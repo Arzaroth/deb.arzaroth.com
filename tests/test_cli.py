@@ -443,3 +443,77 @@ def test_click_callback_builds_invocation(monkeypatch, tmp_path: Path):
     assert result.exit_code == 0
 
     assert len(captured) == 1
+
+
+def test_keyring_command_builds_package(monkeypatch, tmp_path: Path):
+    prints = []
+    called = []
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    key = tmp_path / "repo.asc"
+    key.write_text("fake", encoding="utf-8")
+
+    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
+    monkeypatch.setattr(cli, "load_config_and_projects", lambda _: (Config(), []))
+    monkeypatch.setattr(
+        cli,
+        "build_keyring_deb",
+        lambda **kwargs: called.append(kwargs)
+        or (tmp_path / "arzaroth-archive-keyring_1.0.0_all.deb"),
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        [
+            "--config",
+            str(cfg),
+            "keyring",
+            "--key-file",
+            str(key),
+        ],
+    )
+    assert result.exit_code == 0
+    assert called
+    assert called[0]["version"] == "1.0.0"
+    assert called[0]["package_name"] == "arzaroth-archive-keyring"
+    assert any("Built keyring package" in str(line) for line in prints)
+
+
+def test_keyring_command_uses_config_values(monkeypatch, tmp_path: Path):
+    called = []
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    key = tmp_path / "repo.asc"
+    key.write_text("fake", encoding="utf-8")
+    config = Config(
+        maintainer_email="repo@example.invalid",
+        keyring_package="custom-keyring",
+        keyring_version="2.3.4",
+    )
+
+    monkeypatch.setattr(cli, "load_config_and_projects", lambda _: (config, []))
+    monkeypatch.setattr(
+        cli,
+        "build_keyring_deb",
+        lambda **kwargs: called.append(kwargs)
+        or (tmp_path / "custom-keyring_2.3.4_all.deb"),
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        [
+            "--config",
+            str(cfg),
+            "keyring",
+            "--key-file",
+            str(key),
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert called
+    assert called[0]["version"] == "2.3.4"
+    assert called[0]["package_name"] == "custom-keyring"
+    assert called[0]["maintainer"] == "repo@example.invalid"

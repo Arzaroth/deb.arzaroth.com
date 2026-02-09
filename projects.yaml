@@ -4,7 +4,7 @@
 # Global configuration settings
 config:
   # Maintainer email for generated .deb packages
-  maintainer_email: "deb-party <maintainers@example.invalid>"
+  maintainer_email: "Arzaroth <lekva@arzaroth.com>"
   
   # Docker image used for building .deb packages
   docker_image: "debian:bookworm"
@@ -17,6 +17,10 @@ config:
   
   # Number of versions to keep per project (default)
   default_versions: 5
+
+  # Keyring package metadata used by `apt-mirror keyring` and index generation
+  keyring_package: "arzaroth-archive-keyring"
+  keyring_version: "1.0.0"
 
 # Projects to mirror from GitHub
 projects:

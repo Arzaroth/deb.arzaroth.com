@@ -46,6 +46,8 @@ projects:
     config, projects = load_config_and_projects(cfg)
     assert config.maintainer_email == "test@example.invalid"
     assert config.default_versions == 9
+    assert config.keyring_package == "arzaroth-archive-keyring"
+    assert config.keyring_version == "1.0.0"
     assert len(projects) == 1
     assert projects[0].type == "build"
     assert projects[0].extra_files is not None
@@ -71,6 +73,8 @@ def test_load_config_and_projects_json_and_legacy_loader(tmp_path: Path):
 
     config, projects = load_config_and_projects(cfg)
     assert config.default_versions == 5
+    assert config.keyring_package == "arzaroth-archive-keyring"
+    assert config.keyring_version == "1.0.0"
     assert projects[0].type == "deb"
 
     legacy = load_projects_from_json(cfg)
@@ -89,3 +93,23 @@ def test_select_projects_filters_and_reports_unknown():
 
     with pytest.raises(KeyError):
         select_projects(cfg_projects, only=["missing"], skip=None)
+
+
+def test_load_config_and_projects_custom_keyring_fields(tmp_path: Path):
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text(
+        """
+config:
+  keyring_package: custom-keyring
+  keyring_version: 7.8.9
+
+projects:
+  - name: tool
+    repo: owner/tool
+""",
+        encoding="utf-8",
+    )
+
+    config, _ = load_config_and_projects(cfg)
+    assert config.keyring_package == "custom-keyring"
+    assert config.keyring_version == "7.8.9"

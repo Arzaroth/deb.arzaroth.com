@@ -46,6 +46,8 @@ class Config:
     http_timeout: float = 60.0
     subprocess_timeout: int = 300
     default_versions: int = 5
+    keyring_package: str = "arzaroth-archive-keyring"
+    keyring_version: str = "1.0.0"
 
 
 def _load_raw_data(cfg_path: Path) -> dict[str, Any]:
@@ -95,6 +97,10 @@ def load_config_and_projects(
         http_timeout=float(config_data.get("http_timeout", 60.0)),
         subprocess_timeout=int(config_data.get("subprocess_timeout", 300)),
         default_versions=int(config_data.get("default_versions", 5)),
+        keyring_package=str(
+            config_data.get("keyring_package", "arzaroth-archive-keyring")
+        ),
+        keyring_version=str(config_data.get("keyring_version", "1.0.0")),
     )
 
     # Load projects

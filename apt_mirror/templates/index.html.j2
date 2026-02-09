@@ -290,13 +290,12 @@
     <section class="steps grid gap-4">
       <article class="card">
         <header class="card-head">
-          <h2 class="card-title">Install repository key</h2>
+          <h2 class="card-title">Install keyring package</h2>
           <span class="step-index">Step 1</span>
         </header>
-        <pre><code class="code"><span class="prompt">$ </span>sudo install -d -m 0755 /etc/apt/keyrings
-<span class="prompt">$ </span>curl -fsSL https://deb.arzaroth.com/DEB-GPG-KEY-ARMORED.asc | \
-<span class="prompt-cont">&gt; </span> sudo gpg --dearmor -o /etc/apt/keyrings/arzaroth.gpg
-<span class="prompt">$ </span>sudo chmod 0644 /etc/apt/keyrings/arzaroth.gpg</code></pre>
+        <pre><code class="code"><span class="prompt">$ </span>curl -fsSLo /tmp/{{ keyring_package }}_{{ keyring_version }}_all.deb \
+<span class="prompt-cont">&gt; </span> {{ keyring_deb_url }}
+<span class="prompt">$ </span>sudo dpkg -i /tmp/{{ keyring_package }}_{{ keyring_version }}_all.deb</code></pre>
       </article>
 
       <article class="card">
@@ -317,11 +316,11 @@ URIs: https://deb.arzaroth.com/
 Suites: all
 Components: main
 Architectures: ${ARCH}
-Signed-By: /etc/apt/keyrings/arzaroth.gpg
+Signed-By: {{ keyring_path }}
 EOF
 </code></pre>
         <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
-<span class="prompt">$ </span>echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/arzaroth.gpg] https://deb.arzaroth.com/ all main" | \
+<span class="prompt">$ </span>echo "deb [arch=${ARCH} signed-by={{ keyring_path }}] https://deb.arzaroth.com/ all main" | \
 <span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list &gt;/dev/null
 </code></pre>
       </article>

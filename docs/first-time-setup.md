@@ -390,3 +390,16 @@ KEY_ID=YOUR_KEY_ID
 sudo -u aptly gpg --armor --export "$KEY_ID" > /srv/www/arzaroth.com/deb/htdocs/DEB-GPG-KEY-ARMORED.asc
 sudo -u aptly gpg --export "$KEY_ID" > /srv/www/arzaroth.com/deb/htdocs/DEB-GPG-KEY.gpg
 ```
+
+## 11) Optional: build keyring package for distribution
+
+Instead of curl/dearmor on each client, you can distribute a keyring package:
+
+```bash
+cd /opt/deb-party
+uv run apt-mirror --config projects.yaml keyring \
+  --key-file /srv/www/arzaroth.com/deb/htdocs/DEB-GPG-KEY-ARMORED.asc \
+  --out-dir /srv/www/arzaroth.com/deb/tmp/mirror
+```
+
+This produces `<keyring_package>_<keyring_version>_all.deb` from `projects.yaml`.

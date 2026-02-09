@@ -34,6 +34,7 @@ from .constants import (
     DEFAULT_APTLY_REPO,
     LOCKFILE_NAME,
 )
+from .keyring import build_keyring_deb
 from .repo_index import default_template_path, generate_index
 from .locking import LockHandle, acquire_lock
 from .pipeline import process_project
@@ -505,6 +506,47 @@ def index(
 
     generate_index(ctx.obj["config_path"], index_template, index_out)
     console.print(f"[bold green]✓ Generated index:[/bold green] {index_out}")
+
+
+@cli.command("keyring")
+@click.option(
+    "--key-file",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    required=True,
+    help="Path to ASCII-armored (.asc) or binary (.gpg) public key",
+)
+@click.option(
+    "--out-dir",
+    type=click.Path(path_type=Path, file_okay=False),
+    default=Path("."),
+    show_default=True,
+    help="Output directory for generated .deb",
+)
+@click.option(
+    "--description",
+    default="Archive keyring for Arzaroth DEB repository",
+    show_default=True,
+    help="Package description",
+)
+@click.pass_context
+def keyring(
+    ctx: click.Context,
+    key_file: Path,
+    out_dir: Path,
+    description: str,
+) -> None:
+    """Build a distributable keyring .deb package."""
+
+    config, _ = load_config_and_projects(ctx.obj["config_path"])
+    built = build_keyring_deb(
+        key_file=key_file,
+        out_dir=out_dir,
+        version=config.keyring_version,
+        package_name=config.keyring_package,
+        maintainer=config.maintainer_email,
+        description=description,
+    )
+    console.print(f"[bold green]✓ Built keyring package:[/bold green] {built}")
 
 
 main = cli
