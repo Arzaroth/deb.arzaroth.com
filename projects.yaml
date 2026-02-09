@@ -371,3 +371,9 @@ projects:
         path: "**/CHANGELOG.md"
         dest: "usr/share/doc/atuin/NEWS.gz"
         gzip: true
+
+  - name: rclone
+    repo: rclone/rclone
+    type: deb
+    patterns:
+      - "rclone-.*-linux-{arch}\\.deb$"
