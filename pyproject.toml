@@ -1,6 +1,6 @@
 [project]
 name = "deb-party"
-version = "0.3.1"
+version = "0.3.2"
 description = "Incremental GitHub-to-.deb mirror with Aptly integration"
 authors = [
     { name = "Marc-Etienne Barrut", email = "marc-etienne.barrut@axxone.fr" }
