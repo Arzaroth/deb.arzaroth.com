@@ -5,7 +5,9 @@ from __future__ import annotations
 import signal
 import subprocess
 import sys
+import shlex
 from collections.abc import Iterable
+import json
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,7 @@ from .constants import (
 from .keyring import build_keyring_deb
 from .repo_index import default_template_path, generate_index
 from .locking import LockHandle, acquire_lock
+from .doctor import exit_code_for, run_checks, summarize
 from .pipeline import process_project
 from .projects import Config, Project, load_config_and_projects, select_projects
 
@@ -558,6 +561,101 @@ def keyring(
         description=description,
     )
     console.print(f"[bold green]✓ Built keyring package:[/bold green] {built}")
+
+
+@cli.command("doctor")
+@click.option(
+    "--aptly-config",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=Path("~/.aptly.conf").expanduser(),
+    show_default=True,
+    help="Path to aptly configuration JSON",
+)
+@click.option(
+    "--aptly-endpoint",
+    default=DEFAULT_APTLY_ENDPOINT,
+    show_default=True,
+    help="Filesystem endpoint to inspect (e.g. filesystem:local:.)",
+)
+@click.option(
+    "--distribution",
+    default=DEFAULT_APTLY_DISTRIBUTION,
+    show_default=True,
+    help="Distribution under dists/ to verify",
+)
+@click.option(
+    "--warn-days",
+    type=int,
+    default=30,
+    show_default=True,
+    help="Warn when signing key expires within this number of days",
+)
+@click.option(
+    "--json",
+    "as_json",
+    is_flag=True,
+    help="Emit machine-readable JSON report",
+)
+@click.option(
+    "--notify-cmd",
+    default=None,
+    help="Command to run when warnings/errors exist; report is sent to stdin",
+)
+@click.pass_context
+def doctor(
+    ctx: click.Context,
+    aptly_config: Path,
+    aptly_endpoint: str,
+    distribution: str,
+    warn_days: int,
+    as_json: bool,
+    notify_cmd: str | None,
+) -> None:
+    """Run health checks for Aptly publish/signing state."""
+
+    config, _ = load_config_and_projects(ctx.obj["config_path"])
+    keyring_path = Path(f"/usr/share/keyrings/{config.keyring_package}.gpg")
+    issues = run_checks(
+        aptly_config_path=aptly_config,
+        aptly_endpoint=aptly_endpoint,
+        distribution=distribution,
+        expected_keyring=keyring_path,
+        warn_days=warn_days,
+    )
+
+    report = summarize(issues)
+    if as_json:
+        payload = [
+            {"level": issue.level, "check": issue.check, "message": issue.message}
+            for issue in issues
+        ]
+        console.print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        for issue in issues:
+            color = {
+                "ok": "green",
+                "warn": "yellow",
+                "error": "red",
+            }.get(issue.level, "white")
+            console.print(
+                f"[{color}]{issue.level}[/{color}] {issue.check}: {issue.message}"
+            )
+
+    if notify_cmd and any(issue.level in {"warn", "error"} for issue in issues):
+        notify_result = subprocess.run(
+            shlex.split(notify_cmd),
+            check=False,
+            input=report,
+            text=True,
+        )
+        if notify_result.returncode != 0:
+            console.print(
+                f"[yellow]![/yellow] notify command failed with exit code {notify_result.returncode}"
+            )
+
+    code = exit_code_for(issues)
+    if code != 0:
+        raise click.ClickException("doctor checks failed")
 
 
 main = cli

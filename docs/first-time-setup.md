@@ -315,6 +315,64 @@ sudo journalctl -u deb-party-mirror.service --since "10 minutes ago" --no-pager
 - Aptly may print messages such as "please enter your passphrase when prompted"
   even when `gpg-agent`/loopback mode already handled signing non-interactively.
 
+### 7c) Optional daily doctor timer + notifications
+
+`apt-mirror doctor` checks publish/signing health, including GPG key expiration.
+It exits non-zero on hard failures, so systemd can trigger alerts.
+
+```bash
+sudo tee /etc/systemd/system/deb-party-doctor.service >/dev/null <<'EOF'
+[Unit]
+Description=DEB Party doctor checks
+
+[Service]
+Type=oneshot
+User=aptly
+Group=aptly
+WorkingDirectory=/opt/deb-party
+ExecStart=/usr/bin/env uv run apt-mirror --config /opt/deb-party/projects.yaml doctor \
+  --aptly-config /var/lib/aptly/.aptly.conf \
+  --aptly-endpoint filesystem:local:. \
+  --distribution all \
+  --warn-days 30
+EOF
+
+sudo tee /etc/systemd/system/deb-party-doctor.timer >/dev/null <<'EOF'
+[Unit]
+Description=Run DEB Party doctor daily
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+```
+
+Optional mail alert on failure:
+
+```bash
+sudo tee /etc/systemd/system/deb-party-doctor-alert@.service >/dev/null <<'EOF'
+[Unit]
+Description=Send doctor failure alert for %i
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -lc 'journalctl -u %i -n 120 --no-pager | mail -s "[deb-party] doctor failure on %H" deb@arzaroth.com'
+EOF
+
+sudo install -d /etc/systemd/system/deb-party-doctor.service.d
+sudo tee /etc/systemd/system/deb-party-doctor.service.d/notify.conf >/dev/null <<'EOF'
+[Unit]
+OnFailure=deb-party-doctor-alert@%n.service
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now deb-party-doctor.timer
+sudo systemctl start deb-party-doctor.service
+```
+
 ## 8) Rootless Docker for the `aptly` user
 
 `--build-missing` repackages build-mode projects and requires Docker access for

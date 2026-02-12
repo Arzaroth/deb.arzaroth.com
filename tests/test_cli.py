@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import click
 import pytest
@@ -551,3 +552,62 @@ def test_keyring_command_uses_config_values(monkeypatch, tmp_path: Path):
     assert called[0]["version"] == "2.3.4"
     assert called[0]["package_name"] == "custom-keyring"
     assert called[0]["maintainer"] == "repo@example.invalid"
+
+
+def test_doctor_command_reports_ok(monkeypatch, tmp_path: Path):
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    monkeypatch.setattr(
+        cli,
+        "run_checks",
+        lambda **kwargs: [
+            SimpleNamespace(level="ok", check="gpg-key", message="fingerprint ABC")
+        ],
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        ["--config", str(cfg), "doctor", "--aptly-config", str(cfg)],
+    )
+    assert result.exit_code == 0
+    assert "gpg-key" in result.output
+
+
+def test_doctor_command_notify_and_fail(monkeypatch, tmp_path: Path):
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("config: {}\nprojects: []\n", encoding="utf-8")
+    calls = []
+
+    monkeypatch.setattr(
+        cli,
+        "run_checks",
+        lambda **kwargs: [SimpleNamespace(level="error", check="x", message="bad")],
+    )
+
+    def fake_subprocess_run(cmd, check, input, text):
+        calls.append((cmd, input))
+
+        class Res:
+            returncode = 0
+
+        return Res()
+
+    monkeypatch.setattr(cli.subprocess, "run", fake_subprocess_run)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        [
+            "--config",
+            str(cfg),
+            "doctor",
+            "--aptly-config",
+            str(cfg),
+            "--notify-cmd",
+            "cat",
+        ],
+    )
+    assert result.exit_code != 0
+    assert calls
+    assert "[error]" in calls[0][1]
