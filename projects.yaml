@@ -552,6 +552,69 @@ projects:
           {repo("LICENSE")}
         dest: "usr/share/doc/restic/copyright"
 
+  - name: resticprofile
+    repo: creativeprojects/resticprofile
+    type: build
+    patterns:
+      - "^resticprofile_.*_linux_{arch}\\.tar\\.gz$"
+    extra_files:
+      - source: repo
+        path: contrib/completion/bash-completion.sh
+        dest: "usr/share/bash-completion/completions/resticprofile"
+      - source: repo
+        path: contrib/completion/zsh-completion.sh
+        dest: "usr/share/zsh/vendor-completions/_resticprofile"
+      - source: repo
+        path: examples
+        dest: "usr/share/doc/resticprofile/examples"
+      - source: repo
+        path: contrib/systemd
+        dest: "usr/share/doc/resticprofile/contrib/systemd"
+      - source: repo
+        path: docs/content
+        dest: "usr/share/doc/resticprofile/docs-content"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/resticprofile/README.md.gz"
+        gzip: true
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: resticprofile
+          Source: https://github.com/creativeprojects/resticprofile
+          Copyright: see upstream project contributors
+          License: GPL-3.0-only
+
+          {repo("LICENSE")}
+        dest: "usr/share/doc/resticprofile/copyright"
+
+  - name: oh-my-posh
+    repo: JanDeDobbeleer/oh-my-posh
+    type: build
+    patterns:
+      - "^posh-linux-{arch}$"
+    extra_files:
+      - source: repo
+        path: themes
+        dest: "usr/share/oh-my-posh/themes"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/oh-my-posh/README.md.gz"
+        gzip: true
+      - source: repo
+        path: COPYING
+        dest: "usr/share/doc/oh-my-posh/COPYING"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: oh-my-posh
+          Source: https://github.com/JanDeDobbeleer/oh-my-posh
+          Copyright: Jan De Dobbeleer
+          License: MIT
+
+          {repo("COPYING")}
+        dest: "usr/share/doc/oh-my-posh/copyright"
+
   - name: fastfetch
     repo: fastfetch-cli/fastfetch
     type: deb
