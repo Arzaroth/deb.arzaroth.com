@@ -278,11 +278,12 @@ def process_project(
 
     tag_value = release.get("tag_name")
     sanitized_tag = str(tag_value).lstrip("v") if tag_value is not None else None
+    effective_revision = proj.build_debian_revision or build_debian_revision
     build_version = (
-        with_debian_revision(sanitized_tag, build_debian_revision)
+        with_debian_revision(sanitized_tag, effective_revision)
         if sanitized_tag and proj.type in {"build"}
         else (
-            with_debian_revision(sanitized_tag, build_debian_revision)
+            with_debian_revision(sanitized_tag, effective_revision)
             if sanitized_tag and proj.type == "deb" and proj.build_fallback
             else None
         )

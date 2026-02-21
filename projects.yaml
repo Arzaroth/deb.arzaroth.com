@@ -36,78 +36,6 @@ projects:
       - "bat-musl_.*_musl-linux-{arch}\\.deb$"
       - "bat-musl_.*_{arch}\\.deb$"
 
-  - name: git-delta
-    repo: dandavison/delta
-    type: deb
-    patterns:
-      - "git-delta-musl_.*_{arch}\\.deb$"
-      - "git-delta_.*_{arch}\\.deb$"
-
-  - name: fd
-    repo: sharkdp/fd
-    type: deb
-    patterns:
-      - "fd-musl_.*_{arch}\\.deb$"
-      - "fd_.*_{arch}\\.deb$"
-
-  - name: fzf
-    repo: junegunn/fzf
-    type: build
-    patterns:
-      - "^fzf-.*-linux_{arch}\\.tar\\.gz$"
-    extra_files:
-      - source: repo
-        path: bin/fzf-tmux
-        dest: "usr/bin/fzf-tmux"
-      - source: repo
-        path: man/man1/fzf.1
-        dest: "usr/share/man/man1/fzf.1.gz"
-        gzip: true
-      - source: repo
-        path: man/man1/fzf-tmux.1
-        dest: "usr/share/man/man1/fzf-tmux.1.gz"
-        gzip: true
-      - source: repo
-        path: shell/key-bindings.fish
-        dest: "usr/share/fish/vendor_functions.d/fzf_key_bindings.fish"
-      - source: repo
-        path: shell/completion.bash
-        dest: "usr/share/doc/fzf/examples/completion.bash"
-      - source: repo
-        path: shell/completion.zsh
-        dest: "usr/share/doc/fzf/examples/completion.zsh"
-      - source: repo
-        path: shell/key-bindings.bash
-        dest: "usr/share/doc/fzf/examples/key-bindings.bash"
-      - source: repo
-        path: shell/key-bindings.fish
-        dest: "usr/share/doc/fzf/examples/key-bindings.fish"
-      - source: repo
-        path: shell/key-bindings.zsh
-        dest: "usr/share/doc/fzf/examples/key-bindings.zsh"
-      - source: repo
-        path: plugin/fzf.vim
-        dest: "usr/share/doc/fzf/examples/fzf.vim"
-      - source: repo
-        path: README.md
-        dest: "usr/share/doc/fzf/README.md.gz"
-        gzip: true
-      - source: repo
-        path: CHANGELOG.md
-        dest: "usr/share/doc/fzf/changelog.gz"
-        gzip: true
-      - source: raw
-        path: |
-          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: fzf
-          Upstream-Contact: Junegunn Choi <junegunn.c@gmail.com>
-          Source: https://github.com/junegunn/fzf
-          Copyright: Junegunn Choi <junegunn.c@gmail.com>
-          License: MIT
-
-          {repo("LICENSE")}
-        dest: "usr/share/doc/fzf/copyright"
-
   - name: du-dust
     repo: bootandy/dust
     type: deb
@@ -147,6 +75,27 @@ projects:
           License: Apache-2.0
         dest: "usr/share/doc/du-dust/copyright"
 
+  - name: fastfetch
+    repo: fastfetch-cli/fastfetch
+    type: deb
+    patterns:
+      - "fastfetch-linux-{arch}\\.deb$"
+      - "fastfetch-linux-{arch}-polyfilled\\.deb$"
+
+  - name: fd
+    repo: sharkdp/fd
+    type: deb
+    patterns:
+      - "fd-musl_.*_{arch}\\.deb$"
+      - "fd_.*_{arch}\\.deb$"
+
+  - name: git-delta
+    repo: dandavison/delta
+    type: deb
+    patterns:
+      - "git-delta-musl_.*_{arch}\\.deb$"
+      - "git-delta_.*_{arch}\\.deb$"
+
   - name: hexyl
     repo: sharkdp/hexyl
     type: deb
@@ -167,6 +116,26 @@ projects:
     patterns:
       - "lsd-musl_.*_{arch}(?:_xz)?\\.deb$"
       - "lsd_.*_{arch}(?:_xz)?\\.deb$"
+
+  - name: numbat
+    repo: sharkdp/numbat
+    type: deb
+    patterns:
+      - "numbat-musl_.*_{arch}\\.deb$"
+      - "numbat_.*_{arch}\\.deb$"
+
+  - name: pastel
+    repo: sharkdp/pastel
+    type: deb
+    patterns:
+      - "pastel-musl_.*_{arch}\\.deb$"
+      - "pastel_.*_{arch}\\.deb$"
+
+  - name: rclone
+    repo: rclone/rclone
+    type: deb
+    patterns:
+      - "rclone-.*-linux-{arch}\\.deb$"
 
   - name: ripgrep
     repo: BurntSushi/ripgrep
@@ -275,20 +244,6 @@ projects:
           {include("**/LICENSE")}
         dest: "usr/share/doc/xh/copyright"
 
-  - name: numbat
-    repo: sharkdp/numbat
-    type: deb
-    patterns:
-      - "numbat-musl_.*_{arch}\\.deb$"
-      - "numbat_.*_{arch}\\.deb$"
-
-  - name: pastel
-    repo: sharkdp/pastel
-    type: deb
-    patterns:
-      - "pastel-musl_.*_{arch}\\.deb$"
-      - "pastel_.*_{arch}\\.deb$"
-
   - name: zoxide
     repo: ajeetdsouza/zoxide
     type: deb
@@ -296,90 +251,120 @@ projects:
       - "zoxide_.*_{arch}\\.deb$"
 
   # Build-from-source projects (repackaged from upstream binaries)
-  - name: zellij
-    repo: zellij-org/zellij
+  - name: atuin
+    repo: atuinsh/atuin
     type: build
     patterns:
-      - "^zellij-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^atuin-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^atuin-{arch}-unknown-linux-gnu\\.tar\\.gz$"
     extra_files:
-      - source: repo
-        path: LICENSE.md
-        dest: "usr/share/doc/{package}/LICENSE"
-      - source: repo
-        path: CHANGELOG.md
-        dest: "usr/share/doc/{package}/CHANGELOG.md"
-      - source: repo
-        path: README.md
-        dest: "usr/share/doc/{package}/README.md"
+      - source: archive
+        path: "**/README.md"
+        dest: "usr/share/doc/atuin/README"
+      - source: archive
+        path: "**/LICENSE"
+        dest: "usr/share/doc/atuin/LICENSE"
+      - source: archive
+        path: "**/CHANGELOG.md"
+        dest: "usr/share/doc/atuin/NEWS.gz"
+        gzip: true
       - source: raw
         path: |
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: zellij
-          Source: https://github.com/zellij-org/zellij
-          Copyright: Aram Drevekenin <aram@poor.dev>
+          Upstream-Name: atuin
+          Source: https://github.com/atuinsh/atuin
+          Copyright: Ellie Huxtable <ellie@atuin.sh>
           License: MIT
-        dest: "usr/share/doc/{package}/copyright"
+        dest: "usr/share/doc/atuin/copyright"
 
-  - name: sd
-    repo: chmln/sd
+  - name: fzf
+    repo: junegunn/fzf
     type: build
+    build_debian_revision: 2
     patterns:
-      - "^sd-.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
-      - "^sd-.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+      - "^fzf-.*-linux_{arch}\\.tar\\.gz$"
     extra_files:
-      - source: archive
-        path: completions/sd.bash
-        dest: "usr/share/bash-completion/completions/sd"
-      - source: archive
-        path: completions/_sd
-        dest: "usr/share/zsh/site-functions/_sd"
-      - source: archive
-        path: sd.1
-        dest: "usr/share/man/man1/sd.1"
       - source: repo
-        path: LICENSE
-        dest: "usr/share/doc/{package}/LICENSE"
+        path: bin/fzf-tmux
+        dest: "usr/bin/fzf-tmux"
       - source: repo
-        path: CHANGELOG.md
-        dest: "usr/share/doc/{package}/CHANGELOG.md"
+        path: man/man1/fzf.1
+        dest: "usr/share/man/man1/fzf.1.gz"
+        gzip: true
+      - source: repo
+        path: man/man1/fzf-tmux.1
+        dest: "usr/share/man/man1/fzf-tmux.1.gz"
+        gzip: true
+      - source: repo
+        path: shell/key-bindings.fish
+        dest: "usr/share/fish/vendor_functions.d/fzf_key_bindings.fish"
+      - source: repo
+        path: shell/completion.fish
+        dest: "usr/share/fish/vendor_completions.d/fzf.fish"
+      - source: repo
+        path: shell/completion.bash
+        dest: "usr/share/bash-completion/completions/fzf"
+      - source: repo
+        path: shell/completion.zsh
+        dest: "usr/share/zsh/vendor-completions/_fzf"
+      - source: repo
+        path: shell/key-bindings.bash
+        dest: "usr/share/doc/fzf/examples/key-bindings.bash"
+      - source: repo
+        path: shell/key-bindings.fish
+        dest: "usr/share/doc/fzf/examples/key-bindings.fish"
+      - source: repo
+        path: shell/key-bindings.zsh
+        dest: "usr/share/doc/fzf/examples/key-bindings.zsh"
+      - source: repo
+        path: plugin/fzf.vim
+        dest: "usr/share/doc/fzf/examples/fzf.vim"
       - source: repo
         path: README.md
-        dest: "usr/share/doc/{package}/README.md"
+        dest: "usr/share/doc/fzf/README.md.gz"
+        gzip: true
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/fzf/changelog.gz"
+        gzip: true
       - source: raw
         path: |
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: sd
-          Source: https://github.com/chmln/sd
-          Copyright: Gregory <gregory.mkv@gmail.com>
+          Upstream-Name: fzf
+          Upstream-Contact: Junegunn Choi <junegunn.c@gmail.com>
+          Source: https://github.com/junegunn/fzf
+          Copyright: Junegunn Choi <junegunn.c@gmail.com>
           License: MIT
-        dest: "usr/share/doc/{package}/copyright"
 
-  - name: procs
-    repo: dalance/procs
+          {repo("LICENSE")}
+        dest: "usr/share/doc/fzf/copyright"
+
+  - name: oh-my-posh
+    repo: JanDeDobbeleer/oh-my-posh
     type: build
     patterns:
-      - "^procs-.*-{arch}-linux\\.zip$"
+      - "^posh-linux-{arch}$"
     extra_files:
       - source: repo
-        path: man/procs.1.adoc
-        dest: "usr/share/man/man1/procs.1"
-      - source: repo
-        path: LICENSE
-        dest: "usr/share/doc/{package}/LICENSE"
-      - source: repo
-        path: CHANGELOG.md
-        dest: "usr/share/doc/{package}/CHANGELOG.md"
+        path: themes
+        dest: "usr/share/oh-my-posh/themes"
       - source: repo
         path: README.md
-        dest: "usr/share/doc/{package}/README.md"
+        dest: "usr/share/doc/oh-my-posh/README.md.gz"
+        gzip: true
+      - source: repo
+        path: COPYING
+        dest: "usr/share/doc/oh-my-posh/COPYING"
       - source: raw
         path: |
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: procs
-          Source: https://github.com/dalance/procs
-          Copyright: dalance <dalance@gmail.com>
+          Upstream-Name: oh-my-posh
+          Source: https://github.com/JanDeDobbeleer/oh-my-posh
+          Copyright: Jan De Dobbeleer
           License: MIT
-        dest: "usr/share/doc/{package}/copyright"
+
+          {repo("COPYING")}
+        dest: "usr/share/doc/oh-my-posh/copyright"
 
   - name: ouch
     repo: ouch-org/ouch
@@ -424,20 +409,17 @@ projects:
           License: MIT
         dest: "usr/share/doc/{package}/copyright"
 
-  - name: tealdeer
-    repo: tealdeer-rs/tealdeer
+  - name: procs
+    repo: dalance/procs
     type: build
     patterns:
-      - "^tealdeer-linux-{arch}-musl$"
+      - "^procs-.*-{arch}-linux\\.zip$"
     extra_files:
       - source: repo
-        path: completion/bash_tealdeer
-        dest: "usr/share/bash-completion/completions/tealdeer"
+        path: man/procs.1.adoc
+        dest: "usr/share/man/man1/procs.1"
       - source: repo
-        path: completion/zsh_tealdeer
-        dest: "usr/share/zsh/site-functions/_tealdeer"
-      - source: repo
-        path: LICENSE-MIT
+        path: LICENSE
         dest: "usr/share/doc/{package}/LICENSE"
       - source: repo
         path: CHANGELOG.md
@@ -448,62 +430,11 @@ projects:
       - source: raw
         path: |
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: tealdeer
-          Source: https://github.com/tealdeer-rs/tealdeer
-          Copyright: Danilo Bargen <mail@dbrgn.ch>, Niklas Mohrin <dev@niklasmohrin.de>
-          License: MIT OR Apache-2.0
-        dest: "usr/share/doc/{package}/copyright"
-
-  - name: uv
-    repo: astral-sh/uv
-    type: build
-    patterns:
-      - "^uv-{arch}-unknown-linux-musl\\.tar\\.gz$"
-      - "^uv-{arch}-unknown-linux-gnu\\.tar\\.gz$"
-    extra_files:
-      - source: archive
-        path: "**/uvx"
-        dest: "usr/bin/uvx"
-      - source: raw
-        path: |
-          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: uv
-          Source: https://github.com/astral-sh/uv
-          Copyright: Astral Software Inc. <hey@astral.sh>
-          License: MIT OR Apache-2.0
-        dest: "usr/share/doc/{package}/copyright"
-
-  - name: atuin
-    repo: atuinsh/atuin
-    type: build
-    patterns:
-      - "^atuin-{arch}-unknown-linux-musl\\.tar\\.gz$"
-      - "^atuin-{arch}-unknown-linux-gnu\\.tar\\.gz$"
-    extra_files:
-      - source: archive
-        path: "**/README.md"
-        dest: "usr/share/doc/atuin/README"
-      - source: archive
-        path: "**/LICENSE"
-        dest: "usr/share/doc/atuin/LICENSE"
-      - source: archive
-        path: "**/CHANGELOG.md"
-        dest: "usr/share/doc/atuin/NEWS.gz"
-        gzip: true
-      - source: raw
-        path: |
-          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: atuin
-          Source: https://github.com/atuinsh/atuin
-          Copyright: Ellie Huxtable <ellie@atuin.sh>
+          Upstream-Name: procs
+          Source: https://github.com/dalance/procs
+          Copyright: dalance <dalance@gmail.com>
           License: MIT
-        dest: "usr/share/doc/atuin/copyright"
-
-  - name: rclone
-    repo: rclone/rclone
-    type: deb
-    patterns:
-      - "rclone-.*-linux-{arch}\\.deb$"
+        dest: "usr/share/doc/{package}/copyright"
 
   - name: restic
     repo: restic/restic
@@ -588,36 +519,109 @@ projects:
           {repo("LICENSE")}
         dest: "usr/share/doc/resticprofile/copyright"
 
-  - name: oh-my-posh
-    repo: JanDeDobbeleer/oh-my-posh
+  - name: sd
+    repo: chmln/sd
     type: build
     patterns:
-      - "^posh-linux-{arch}$"
+      - "^sd-.*-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^sd-.*-{arch}-unknown-linux-gnu\\.tar\\.gz$"
     extra_files:
+      - source: archive
+        path: completions/sd.bash
+        dest: "usr/share/bash-completion/completions/sd"
+      - source: archive
+        path: completions/_sd
+        dest: "usr/share/zsh/site-functions/_sd"
+      - source: archive
+        path: sd.1
+        dest: "usr/share/man/man1/sd.1"
       - source: repo
-        path: themes
-        dest: "usr/share/oh-my-posh/themes"
+        path: LICENSE
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
       - source: repo
         path: README.md
-        dest: "usr/share/doc/oh-my-posh/README.md.gz"
-        gzip: true
-      - source: repo
-        path: COPYING
-        dest: "usr/share/doc/oh-my-posh/COPYING"
+        dest: "usr/share/doc/{package}/README.md"
       - source: raw
         path: |
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-          Upstream-Name: oh-my-posh
-          Source: https://github.com/JanDeDobbeleer/oh-my-posh
-          Copyright: Jan De Dobbeleer
+          Upstream-Name: sd
+          Source: https://github.com/chmln/sd
+          Copyright: Gregory <gregory.mkv@gmail.com>
           License: MIT
+        dest: "usr/share/doc/{package}/copyright"
 
-          {repo("COPYING")}
-        dest: "usr/share/doc/oh-my-posh/copyright"
-
-  - name: fastfetch
-    repo: fastfetch-cli/fastfetch
-    type: deb
+  - name: tealdeer
+    repo: tealdeer-rs/tealdeer
+    type: build
     patterns:
-      - "fastfetch-linux-{arch}\\.deb$"
-      - "fastfetch-linux-{arch}-polyfilled\\.deb$"
+      - "^tealdeer-linux-{arch}-musl$"
+    extra_files:
+      - source: repo
+        path: completion/bash_tealdeer
+        dest: "usr/share/bash-completion/completions/tealdeer"
+      - source: repo
+        path: completion/zsh_tealdeer
+        dest: "usr/share/zsh/site-functions/_tealdeer"
+      - source: repo
+        path: LICENSE-MIT
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: tealdeer
+          Source: https://github.com/tealdeer-rs/tealdeer
+          Copyright: Danilo Bargen <mail@dbrgn.ch>, Niklas Mohrin <dev@niklasmohrin.de>
+          License: MIT OR Apache-2.0
+        dest: "usr/share/doc/{package}/copyright"
+
+  - name: uv
+    repo: astral-sh/uv
+    type: build
+    patterns:
+      - "^uv-{arch}-unknown-linux-musl\\.tar\\.gz$"
+      - "^uv-{arch}-unknown-linux-gnu\\.tar\\.gz$"
+    extra_files:
+      - source: archive
+        path: "**/uvx"
+        dest: "usr/bin/uvx"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: uv
+          Source: https://github.com/astral-sh/uv
+          Copyright: Astral Software Inc. <hey@astral.sh>
+          License: MIT OR Apache-2.0
+        dest: "usr/share/doc/{package}/copyright"
+
+  - name: zellij
+    repo: zellij-org/zellij
+    type: build
+    patterns:
+      - "^zellij-{arch}-unknown-linux-musl\\.tar\\.gz$"
+    extra_files:
+      - source: repo
+        path: LICENSE.md
+        dest: "usr/share/doc/{package}/LICENSE"
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/{package}/CHANGELOG.md"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/{package}/README.md"
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: zellij
+          Source: https://github.com/zellij-org/zellij
+          Copyright: Aram Drevekenin <aram@poor.dev>
+          License: MIT
+        dest: "usr/share/doc/{package}/copyright"

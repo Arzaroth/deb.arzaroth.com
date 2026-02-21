@@ -34,6 +34,7 @@ projects:
   - name: tool
     repo: owner/tool
     type: build
+    build_debian_revision: 4
     patterns:
       - tool-.*-{arch}\\.tar\\.gz
     extra_files:
@@ -56,6 +57,7 @@ projects:
     assert config.keyring_version == "1.0.0"
     assert len(projects) == 1
     assert projects[0].type == "build"
+    assert projects[0].build_debian_revision == 4
     assert projects[0].extra_files is not None
     assert projects[0].extra_files[0].source == "archive"
     assert projects[0].extra_files[1].source == "repo_build"
