@@ -137,6 +137,91 @@
       white-space: pre;
     }
 
+    .code-wrap {
+      position: relative;
+    }
+
+    .code-meta {
+      position: static;
+    }
+
+    .code-lang {
+      position: absolute;
+      right: 1.6rem;
+      top: 0.55rem;
+      z-index: 1;
+      font: 700 0.66rem/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #a5b4fc;
+      border: 1px solid rgba(165, 180, 252, 0.36);
+      border-radius: 999px;
+      padding: 0.13rem 0.42rem;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+      transition: opacity 130ms ease;
+    }
+
+    .copy-btn {
+      position: absolute;
+      right: 1.6rem;
+      top: 0.5rem;
+      z-index: 2;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.46);
+      color: #cbd5e1;
+      border-radius: 999px;
+      width: 2.15rem;
+      height: 1.8rem;
+      padding: 0;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-1px);
+      transition: opacity 130ms ease;
+    }
+
+    .copy-btn:hover { color: #ffffff; }
+    .copy-btn[data-copied="true"] {
+      color: #86efac;
+      border-color: rgba(134, 239, 172, 0.5);
+    }
+
+    .copy-btn svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .copy-btn .icon-check { display: none; }
+    .copy-btn[data-copied="true"] .icon-copy { display: none; }
+    .copy-btn[data-copied="true"] .icon-check { display: block; }
+
+    .code-wrap:hover .copy-btn,
+    .code-wrap:focus-within .copy-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .code-wrap:hover .code-lang,
+    .code-wrap:focus-within .code-lang {
+      opacity: 0;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     .note {
       margin-top: 0.9rem;
       border: 1px dashed var(--panel-border);
@@ -293,9 +378,12 @@
           <h2 class="card-title">Install keyring package</h2>
           <span class="step-index">Step 1</span>
         </header>
-        <pre><code class="code"><span class="prompt">$ </span>curl -fsSLo /tmp/{{ keyring_package }}_{{ keyring_version }}_all.deb \
+        <div class="code-wrap">
+          <div class="code-meta"><span class="code-lang">SH</span><button class="copy-btn" data-copy-target="cmd-step1" aria-label="Copy shell command"><svg class="icon-copy" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 9h9v11H9z" stroke="currentColor" stroke-width="1.8"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/></svg><svg class="icon-check" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2"/></svg><span class="sr-only">Copy</span></button></div>
+          <pre><code class="code" id="cmd-step1"><span class="prompt">$ </span>curl -fsSLo /tmp/{{ keyring_package }}_{{ keyring_version }}_all.deb \
 <span class="prompt-cont">&gt; </span> {{ keyring_deb_url }}
 <span class="prompt">$ </span>sudo dpkg -i /tmp/{{ keyring_package }}_{{ keyring_version }}_all.deb</code></pre>
+        </div>
       </article>
 
       <article class="card">
@@ -309,7 +397,9 @@
           <label class="tab-label" for="src-new">New style</label>
           <label class="tab-label" for="src-old">Classic style</label>
         </div>
-        <pre class="tab-panel panel-new"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
+        <div class="code-wrap tab-panel panel-new">
+          <div class="code-meta"><span class="code-lang">SH</span><button class="copy-btn" data-copy-target="cmd-step2-new" aria-label="Copy shell command"><svg class="icon-copy" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 9h9v11H9z" stroke="currentColor" stroke-width="1.8"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/></svg><svg class="icon-check" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2"/></svg><span class="sr-only">Copy</span></button></div>
+          <pre><code class="code" id="cmd-step2-new"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
 <span class="prompt">$ </span>cat &lt;&lt;EOF | sudo tee /etc/apt/sources.list.d/arzaroth.sources &gt;/dev/null
 Types: deb
 URIs: https://deb.arzaroth.com/
@@ -319,10 +409,14 @@ Architectures: ${ARCH}
 Signed-By: {{ keyring_path }}
 EOF
 </code></pre>
-        <pre class="tab-panel panel-old"><code class="code"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
+        </div>
+        <div class="code-wrap tab-panel panel-old">
+          <div class="code-meta"><span class="code-lang">SH</span><button class="copy-btn" data-copy-target="cmd-step2-old" aria-label="Copy shell command"><svg class="icon-copy" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 9h9v11H9z" stroke="currentColor" stroke-width="1.8"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/></svg><svg class="icon-check" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2"/></svg><span class="sr-only">Copy</span></button></div>
+          <pre><code class="code" id="cmd-step2-old"><span class="prompt">$ </span>ARCH="$(dpkg --print-architecture)"
 <span class="prompt">$ </span>echo "deb [arch=${ARCH} signed-by={{ keyring_path }}] https://deb.arzaroth.com/ all main" | \
 <span class="prompt-cont">&gt; </span> sudo tee /etc/apt/sources.list.d/arzaroth.list &gt;/dev/null
 </code></pre>
+        </div>
       </article>
 
       <article class="card">
@@ -330,9 +424,12 @@ EOF
           <h2 class="card-title">Verify and install</h2>
           <span class="step-index">Step 3</span>
         </header>
-        <pre><code class="code"><span class="prompt">$ </span>sudo apt update
+        <div class="code-wrap">
+          <div class="code-meta"><span class="code-lang">SH</span><button class="copy-btn" data-copy-target="cmd-step3" aria-label="Copy shell command"><svg class="icon-copy" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 9h9v11H9z" stroke="currentColor" stroke-width="1.8"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/></svg><svg class="icon-check" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2"/></svg><span class="sr-only">Copy</span></button></div>
+          <pre><code class="code" id="cmd-step3"><span class="prompt">$ </span>sudo apt update
 <span class="prompt">$ </span>apt-cache policy bat zellij-musl sd-musl procs
 <span class="prompt">$ </span>sudo apt install bat zellij-musl</code></pre>
+        </div>
         <div class="note">
           Package names follow Debian package metadata (upstream names).
         </div>
@@ -354,5 +451,53 @@ EOF
       </article>
     </section>
   </main>
+  <script>
+    (function () {
+      function commandText(codeEl) {
+        var lines = codeEl.textContent.split("\n");
+        var cleaned = lines.map(function (line) {
+          return line.replace(/^\$\s?/, "").replace(/^>\s?/, "");
+        });
+        return cleaned.join("\n").replace(/\n+$/, "");
+      }
+
+      function copy(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand("copy");
+            resolve();
+          } catch (err) {
+            reject(err);
+          } finally {
+            document.body.removeChild(ta);
+          }
+        });
+      }
+
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var targetId = btn.getAttribute("data-copy-target");
+          var codeEl = document.getElementById(targetId);
+          if (!codeEl) return;
+          var text = commandText(codeEl);
+          copy(text).then(function () {
+            btn.setAttribute("data-copied", "true");
+            setTimeout(function () {
+              btn.removeAttribute("data-copied");
+            }, 1400);
+          });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
