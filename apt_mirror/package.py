@@ -878,7 +878,9 @@ def build_deb_from_release(
 
     url = _asset_download_url(resolved_asset)
 
-    with tempfile.TemporaryDirectory(prefix=f"{project_name}-pkg-") as tmp:
+    with tempfile.TemporaryDirectory(
+        prefix=f"{project_name}-pkg-", ignore_cleanup_errors=True
+    ) as tmp:
         tmp_path = Path(tmp)
         asset_path = _download_asset_to_path(url, resolved_asset, tmp_path)
         payload_root, binary_path, is_archive = _prepare_payload(
