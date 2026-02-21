@@ -163,6 +163,42 @@ def test_process_project_build_uses_project_revision_override(
     assert calls[0]["version"] == "2.4.1-3"
 
 
+def test_process_project_build_rebuilds_when_revision_changes(
+    monkeypatch, tmp_path: Path
+):
+    release: GitHubRelease = {"tag_name": "v2.4.1", "name": "Tool 2.4.1"}
+    project = Project(name="tool", repo="owner/tool", type="build", patterns=None)
+    old = tmp_path / "tool_2.4.1-1_amd64.deb"
+    old.write_bytes(b"old")
+    built_deb = tmp_path / "tool_2.4.1-2_amd64.deb"
+    calls = []
+
+    monkeypatch.setattr(
+        pipeline, "latest_release", lambda repo, include_prereleases: release
+    )
+
+    def fake_build_deb_from_release(**kwargs):
+        calls.append(kwargs)
+        built_deb.write_bytes(b"new")
+        return built_deb
+
+    monkeypatch.setattr(pipeline, "build_deb_from_release", fake_build_deb_from_release)
+
+    result = pipeline.process_project(
+        proj=project,
+        arch="amd64",
+        out_dir=tmp_path,
+        keep_versions=2,
+        include_prereleases=False,
+        build_missing=True,
+        build_debian_revision=2,
+    )
+
+    assert result == built_deb
+    assert len(calls) == 1
+    assert calls[0]["version"] == "2.4.1-2"
+
+
 def test_process_project_deb_fallbacks_to_build(monkeypatch, tmp_path: Path):
     release: GitHubRelease = {
         "tag_name": "v0.25.3",

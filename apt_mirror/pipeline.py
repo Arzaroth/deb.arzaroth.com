@@ -156,6 +156,12 @@ class ProjectContext:
     def have_latest(self) -> bool:
         if self.tag is None:
             return False
+        if self.build_version:
+            for _, path in self.local_versions:
+                local = parse_version_from_name(path.name)
+                if local == self.build_version:
+                    return True
+            return False
         latest_base = strip_debian_revision(self.tag)
         for _, path in self.local_versions:
             local = parse_version_from_name(path.name)
