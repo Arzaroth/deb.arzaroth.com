@@ -704,6 +704,10 @@ def test_find_primary_binary_sorted_fallback_and_gather_stat_race(tmp_path: Path
 def test_t_string_include_helpers_and_edge_paths(monkeypatch, tmp_path: Path, capsys):
     call = ast.parse('include("LICENSE")', mode="eval").body
     assert package._parse_include_call(call) == package.IncludeRef("LICENSE")
+    repo_call = ast.parse('repo("LICENSE")', mode="eval").body
+    assert package._parse_include_call(repo_call) == package.IncludeRef(
+        "LICENSE", source="repo"
+    )
     assert (
         package._parse_include_call(ast.parse('other("LICENSE")', mode="eval").body)
         is None
@@ -743,6 +747,29 @@ def test_t_string_include_helpers_and_edge_paths(monkeypatch, tmp_path: Path, ca
     missing = package._inject_raw_path_content("tool", payload, 'A {include("NOPE")} B')
     assert '{include("NOPE")}' in missing
     assert "raw include not found" in capsys.readouterr().err
+
+    scratch = tmp_path / "scratch"
+
+    def fake_download(url, dest, headers=None):
+        assert url.endswith("/owner/tool/v1.0.0/LICENSE")
+        dest.write_text("MIT from repo\n", encoding="utf-8")
+
+    monkeypatch.setattr(package, "http_download", fake_download)
+    from_repo = package._inject_raw_path_content(
+        "tool",
+        payload,
+        'A {repo("LICENSE")} B',
+        repo="owner/tool",
+        release_tag="v1.0.0",
+        scratch_dir=scratch,
+    )
+    assert from_repo == "A MIT from repo\n B"
+
+    no_repo_ctx = package._inject_raw_path_content(
+        "tool", payload, 'A {repo("LICENSE")} B'
+    )
+    assert '{repo("LICENSE")}' in no_repo_ctx
+    assert "cannot fetch repo include without repo/tag" in capsys.readouterr().err
 
     unsupported = package._inject_raw_path_content("tool", payload, "A {1 + 1} B")
     assert "{1 + 1}" in unsupported

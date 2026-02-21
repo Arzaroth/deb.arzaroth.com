@@ -316,19 +316,21 @@ def _copy_repo_entry(
 @dataclass(slots=True, frozen=True)
 class IncludeRef:
     pattern: str
+    source: Literal["archive", "repo"] = "archive"
 
 
 def _parse_include_call(node: ast.AST) -> IncludeRef | None:
     if not isinstance(node, ast.Call):
         return None
-    if not isinstance(node.func, ast.Name) or node.func.id != "include":
+    if not isinstance(node.func, ast.Name) or node.func.id not in {"include", "repo"}:
         return None
     if node.keywords or len(node.args) != 1:
         return None
     arg = node.args[0]
     if not isinstance(arg, ast.Constant) or not isinstance(arg.value, str):
         return None
-    return IncludeRef(arg.value)
+    source: Literal["archive", "repo"] = "repo" if node.func.id == "repo" else "archive"
+    return IncludeRef(arg.value, source=source)
 
 
 def _extract_conversion(value: int) -> Literal["a", "r", "s"] | None:
@@ -402,6 +404,9 @@ def _inject_raw_path_content(
     project_name: str,
     payload_root: Path,
     raw_text: str,
+    repo: str | None = None,
+    release_tag: str | None = None,
+    scratch_dir: Path | None = None,
 ) -> str:
     template = _parse_raw_t_template(project_name, raw_text)
     rendered_parts: list[str] = []
@@ -413,15 +418,48 @@ def _inject_raw_path_content(
         interpolation = template.interpolations[idx]
         value = interpolation.value
         if isinstance(value, IncludeRef):
-            src_path = _resolve_payload_candidate(payload_root, value.pattern)
-            if src_path is None or not src_path.is_file():
+            if value.source == "archive":
+                src_path = _resolve_payload_candidate(payload_root, value.pattern)
+                if src_path is None or not src_path.is_file():
+                    print(
+                        f"[{project_name}] ! raw include not found: {value.pattern}",
+                        file=sys.stderr,
+                    )
+                    rendered_parts.append("{" + interpolation.expression + "}")
+                    continue
+                rendered_parts.append(src_path.read_text(encoding="utf-8"))
+                continue
+
+            if not repo or not release_tag or scratch_dir is None:
                 print(
-                    f"[{project_name}] ! raw include not found: {value.pattern}",
+                    f"[{project_name}] ! cannot fetch repo include without repo/tag: {value.pattern}",
                     file=sys.stderr,
                 )
                 rendered_parts.append("{" + interpolation.expression + "}")
                 continue
-            rendered_parts.append(src_path.read_text(encoding="utf-8"))
+            if any(ch in value.pattern for ch in "*?[]"):
+                print(
+                    f"[{project_name}] ! repo include does not support globs: {value.pattern}",
+                    file=sys.stderr,
+                )
+                rendered_parts.append("{" + interpolation.expression + "}")
+                continue
+
+            tmp_dir = scratch_dir / "repo"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            tmp_file = tmp_dir / Path(value.pattern).name
+            raw_url = f"https://raw.githubusercontent.com/{repo}/{release_tag}/{value.pattern}"
+            try:
+                http_download(raw_url, tmp_file, headers=github_headers())
+            except Exception:
+                print(
+                    f"[{project_name}] ! raw repo include not found: {value.pattern}",
+                    file=sys.stderr,
+                )
+                rendered_parts.append("{" + interpolation.expression + "}")
+                continue
+
+            rendered_parts.append(tmp_file.read_text(encoding="utf-8"))
             continue
 
         rendered_parts.append(str(value))
@@ -482,7 +520,14 @@ def apply_extra_files(
             )
         elif source == "raw":
             raw_text = path_candidates[0]
-            rendered = _inject_raw_path_content(project_name, payload_root, raw_text)
+            rendered = _inject_raw_path_content(
+                project_name,
+                payload_root,
+                raw_text,
+                repo=repo,
+                release_tag=release_tag,
+                scratch_dir=scratch_dir,
+            )
             dest_path.write_text(rendered, encoding="utf-8")
             copied = True
         else:

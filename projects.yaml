@@ -50,6 +50,64 @@ projects:
       - "fd-musl_.*_{arch}\\.deb$"
       - "fd_.*_{arch}\\.deb$"
 
+  - name: fzf
+    repo: junegunn/fzf
+    type: build
+    patterns:
+      - "^fzf-.*-linux_{arch}\\.tar\\.gz$"
+    extra_files:
+      - source: repo
+        path: bin/fzf-tmux
+        dest: "usr/bin/fzf-tmux"
+      - source: repo
+        path: man/man1/fzf.1
+        dest: "usr/share/man/man1/fzf.1.gz"
+        gzip: true
+      - source: repo
+        path: man/man1/fzf-tmux.1
+        dest: "usr/share/man/man1/fzf-tmux.1.gz"
+        gzip: true
+      - source: repo
+        path: shell/key-bindings.fish
+        dest: "usr/share/fish/vendor_functions.d/fzf_key_bindings.fish"
+      - source: repo
+        path: shell/completion.bash
+        dest: "usr/share/doc/fzf/examples/completion.bash"
+      - source: repo
+        path: shell/completion.zsh
+        dest: "usr/share/doc/fzf/examples/completion.zsh"
+      - source: repo
+        path: shell/key-bindings.bash
+        dest: "usr/share/doc/fzf/examples/key-bindings.bash"
+      - source: repo
+        path: shell/key-bindings.fish
+        dest: "usr/share/doc/fzf/examples/key-bindings.fish"
+      - source: repo
+        path: shell/key-bindings.zsh
+        dest: "usr/share/doc/fzf/examples/key-bindings.zsh"
+      - source: repo
+        path: plugin/fzf.vim
+        dest: "usr/share/doc/fzf/examples/fzf.vim"
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/fzf/README.md.gz"
+        gzip: true
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/fzf/changelog.gz"
+        gzip: true
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: fzf
+          Upstream-Contact: Junegunn Choi <junegunn.c@gmail.com>
+          Source: https://github.com/junegunn/fzf
+          Copyright: Junegunn Choi <junegunn.c@gmail.com>
+          License: MIT
+
+          {repo("LICENSE")}
+        dest: "usr/share/doc/fzf/copyright"
+
   - name: du-dust
     repo: bootandy/dust
     type: deb
