@@ -24,6 +24,8 @@ class ExtraFile:
     dest: str
     mode: str = "copy"
     gzip: bool = False
+    build_command: str | None = None
+    build_workdir: str = "."
 
 
 @dataclass(slots=True, frozen=True)

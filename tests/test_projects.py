@@ -40,6 +40,10 @@ projects:
       - source: archive
         path: README.md
         dest: usr/share/doc/{package}/README.md
+      - source: repo_build
+        path: doc/_build/html
+        dest: usr/share/doc/{package}/html
+        build_command: make -C doc html
 """,
         encoding="utf-8",
     )
@@ -54,6 +58,8 @@ projects:
     assert projects[0].type == "build"
     assert projects[0].extra_files is not None
     assert projects[0].extra_files[0].source == "archive"
+    assert projects[0].extra_files[1].source == "repo_build"
+    assert projects[0].extra_files[1].build_command == "make -C doc html"
 
 
 def test_load_config_and_projects_json_and_legacy_loader(tmp_path: Path):

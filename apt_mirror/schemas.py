@@ -26,11 +26,13 @@ project:
   extra_files: list(include('extra_file'), required=False)
 
 extra_file:
-  source: enum('archive', 'repo', 'raw')
+  source: enum('archive', 'repo', 'repo_build', 'raw')
   path: str()
   dest: str()
   mode: enum('copy', 'symlink', required=False)
   gzip: bool(required=False)
+  build_command: str(required=False)
+  build_workdir: str(required=False)
 """
 
 # JSON Schema for JSON validation
@@ -74,11 +76,15 @@ JSON_SCHEMA = {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "source": {"enum": ["archive", "repo", "raw"]},
+                                "source": {
+                                    "enum": ["archive", "repo", "repo_build", "raw"]
+                                },
                                 "path": {"type": "string"},
                                 "dest": {"type": "string"},
                                 "mode": {"enum": ["copy", "symlink"]},
                                 "gzip": {"type": "boolean"},
+                                "build_command": {"type": "string"},
+                                "build_workdir": {"type": "string"},
                             },
                             "required": ["source", "path", "dest"],
                             "additionalProperties": False,

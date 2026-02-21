@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import bz2
+import os
 import shutil
 import stat
 import subprocess
@@ -260,6 +262,91 @@ def _copy_archive_entry(
     return False
 
 
+def _ensure_repo_root(
+    project_name: str,
+    repo: str | None,
+    release_tag: str | None,
+    scratch_dir: Path,
+) -> Path | None:
+    if not repo or not release_tag:
+        print(
+            f"[{project_name}] ! cannot fetch repo file without repo/tag",
+            file=sys.stderr,
+        )
+        return None
+
+    tmp_dir = scratch_dir / "repo"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    repo_archive = tmp_dir / f"{repo.replace('/', '__')}@{release_tag}.tar.gz"
+    repo_extract = tmp_dir / f"{repo.replace('/', '__')}@{release_tag}"
+    if not repo_extract.exists():
+        source_url = f"https://github.com/{repo}/archive/refs/tags/{release_tag}.tar.gz"
+        try:
+            http_download(source_url, repo_archive, headers=github_headers())
+            unpack_archive(repo_archive, repo_extract)
+        except Exception as exc:
+            print(
+                f"[{project_name}] ! failed to fetch repo archive {release_tag}: {exc}",
+                file=sys.stderr,
+            )
+            return None
+
+    return prepare_payload(repo_extract)
+
+
+def _run_repo_build(
+    project_name: str,
+    repo_root: Path,
+    build_command: str,
+    build_workdir: str,
+) -> bool:
+    workdir = repo_root / build_workdir
+    if not workdir.exists():
+        print(
+            f"[{project_name}] ! repo build workdir not found: {build_workdir}",
+            file=sys.stderr,
+        )
+        return False
+
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "-v",
+        f"{repo_root}:{repo_root}",
+        "-w",
+        str(workdir),
+        DOCKER_IMAGE,
+        "sh",
+        "-lc",
+        build_command,
+    ]
+    try:
+        subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    except Exception as exc:
+        print(f"[{project_name}] ! repo build failed: {exc}", file=sys.stderr)
+        return False
+
+    chown_cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "-v",
+        f"{repo_root}:{repo_root}",
+        DOCKER_IMAGE,
+        "sh",
+        "-lc",
+        f"chown -R {os.getuid()}:{os.getgid()} {repo_root}",
+    ]
+    try:
+        subprocess.run(chown_cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    except Exception as exc:
+        print(f"[{project_name}] ! repo build chown failed: {exc}", file=sys.stderr)
+        return False
+
+    return True
+
+
 def _gzip_file_in_place(dest_path: Path) -> bool:
     if not dest_path.is_file():
         return False
@@ -276,6 +363,37 @@ def _gzip_file_in_place(dest_path: Path) -> bool:
             tmp_path.unlink(missing_ok=True)
 
 
+def _gzip_path_in_place(dest_path: Path) -> bool:
+    if dest_path.is_file():
+        return _gzip_file_in_place(dest_path)
+    if not dest_path.is_dir():
+        return False
+
+    def gzip_with_extension(src_path: Path) -> bool:
+        gz_path = src_path.with_name(src_path.name + ".gz")
+        tmp_path = gz_path.with_suffix(gz_path.suffix + ".tmp")
+        try:
+            with open(src_path, "rb") as src, open(tmp_path, "wb") as raw_out:
+                with gzip.GzipFile(fileobj=raw_out, mode="wb", mtime=0) as gz_out:
+                    shutil.copyfileobj(src, gz_out)
+            shutil.move(tmp_path, gz_path)
+            src_path.unlink(missing_ok=True)
+            return True
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+
+    ok = True
+    found = False
+    for candidate in dest_path.rglob("*"):
+        if not candidate.is_file() or candidate.name.endswith(".gz"):
+            continue
+        found = True
+        if not gzip_with_extension(candidate):
+            ok = False
+    return found and ok
+
+
 def _copy_repo_entry(
     project_name: str,
     repo: str | None,
@@ -283,31 +401,45 @@ def _copy_repo_entry(
     dest_path: Path,
     candidates: tuple[str, ...],
     scratch_dir: Path,
+    build_command: str | None = None,
+    build_workdir: str = ".",
+    build_cache: set[str] | None = None,
 ) -> bool:
-    if not repo or not release_tag:
-        print(
-            f"[{project_name}] ! cannot fetch repo file without repo/tag",
-            file=sys.stderr,
-        )
+    repo_root = _ensure_repo_root(project_name, repo, release_tag, scratch_dir)
+    if repo_root is None:
         return False
 
-    tmp_dir = scratch_dir / "repo"
-    tmp_dir.mkdir(parents=True, exist_ok=True)
+    if build_command:
+        cache_key = f"{repo}|{release_tag}|{build_workdir}|{build_command}"
+        should_build = build_cache is None or cache_key not in build_cache
+        if should_build and not _run_repo_build(
+            project_name, repo_root, build_command, build_workdir
+        ):
+            return False
+        if build_cache is not None:
+            build_cache.add(cache_key)
 
     for candidate_rel in candidates:
-        raw_url = (
-            f"https://raw.githubusercontent.com/{repo}/{release_tag}/{candidate_rel}"
-        )
-        tmp_file = tmp_dir / Path(candidate_rel).name
-        try:
-            http_download(raw_url, tmp_file, headers=github_headers())
-        except Exception as exc:
-            print(
-                f"[{project_name}] ! failed to fetch repo file {candidate_rel}: {exc}",
-                file=sys.stderr,
-            )
+        if any(ch in candidate_rel for ch in "*?[]"):
+            matches = sorted(repo_root.glob(candidate_rel))
+            if not matches:
+                continue
+            dest_path.mkdir(parents=True, exist_ok=True)
+            for match in matches:
+                if match.is_dir():
+                    shutil.copytree(match, dest_path / match.name, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(match, dest_path / match.name)
+            return True
+
+        src_path = repo_root / candidate_rel
+        if not src_path.exists():
             continue
-        shutil.copy2(tmp_file, dest_path)
+
+        if src_path.is_dir():
+            shutil.copytree(src_path, dest_path, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src_path, dest_path)
         return True
 
     return False
@@ -445,13 +577,13 @@ def _inject_raw_path_content(
                 rendered_parts.append("{" + interpolation.expression + "}")
                 continue
 
-            tmp_dir = scratch_dir / "repo"
-            tmp_dir.mkdir(parents=True, exist_ok=True)
-            tmp_file = tmp_dir / Path(value.pattern).name
-            raw_url = f"https://raw.githubusercontent.com/{repo}/{release_tag}/{value.pattern}"
-            try:
-                http_download(raw_url, tmp_file, headers=github_headers())
-            except Exception:
+            repo_root = _ensure_repo_root(project_name, repo, release_tag, scratch_dir)
+            if repo_root is None:
+                rendered_parts.append("{" + interpolation.expression + "}")
+                continue
+
+            repo_src = repo_root / value.pattern
+            if not repo_src.is_file():
                 print(
                     f"[{project_name}] ! raw repo include not found: {value.pattern}",
                     file=sys.stderr,
@@ -459,7 +591,7 @@ def _inject_raw_path_content(
                 rendered_parts.append("{" + interpolation.expression + "}")
                 continue
 
-            rendered_parts.append(tmp_file.read_text(encoding="utf-8"))
+            rendered_parts.append(repo_src.read_text(encoding="utf-8"))
             continue
 
         rendered_parts.append(str(value))
@@ -483,6 +615,7 @@ def apply_extra_files(
     release_tag_value = release.get("tag_name")
     release_tag = str(release_tag_value) if release_tag_value is not None else None
     variants = arch_variants(arch)
+    build_cache: set[str] = set()
 
     for entry in extra_files:
         source = entry.source
@@ -518,6 +651,25 @@ def apply_extra_files(
                 path_candidates,
                 scratch_dir,
             )
+        elif source == "repo_build":
+            if not entry.build_command:
+                print(
+                    f"[{project_name}] ! repo_build source requires build_command",
+                    file=sys.stderr,
+                )
+                copied = False
+                continue
+            copied = _copy_repo_entry(
+                project_name,
+                repo,
+                release_tag,
+                dest_path,
+                path_candidates,
+                scratch_dir,
+                build_command=entry.build_command,
+                build_workdir=entry.build_workdir,
+                build_cache=build_cache,
+            )
         elif source == "raw":
             raw_text = path_candidates[0]
             rendered = _inject_raw_path_content(
@@ -536,7 +688,7 @@ def apply_extra_files(
                 file=sys.stderr,
             )
 
-        if copied and entry.gzip and not _gzip_file_in_place(dest_path):
+        if copied and entry.gzip and not _gzip_path_in_place(dest_path):
             print(
                 f"[{project_name}] ! unable to gzip extra file at {dest_path}",
                 file=sys.stderr,
@@ -598,6 +750,19 @@ def _prepare_payload(
         payload_root = prepare_payload(extract_dir)
         binary_path = find_primary_binary(payload_root, project_name)
         return payload_root, binary_path, True
+
+    lower_name = asset_path.name.lower()
+    if lower_name.endswith(".bz2") and not lower_name.endswith(".tar.bz2"):
+        payload_root = extract_dir
+        payload_root.mkdir(parents=True, exist_ok=True)
+        decompressed_name = asset_path.name[: -len(".bz2")]
+        binary_path = payload_root / decompressed_name
+        with bz2.open(asset_path, "rb") as src, open(binary_path, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        binary_path.chmod(
+            binary_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+        )
+        return payload_root, binary_path, False
 
     payload_root = extract_dir
     payload_root.mkdir(parents=True, exist_ok=True)

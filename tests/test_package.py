@@ -1,10 +1,12 @@
 import os
 import runpy
+import shutil
 import sys
 import tarfile
 import zipfile
 import gzip
 import ast
+import bz2
 from unittest.mock import patch
 from pathlib import Path
 from typing import Any, List, cast
@@ -57,7 +59,12 @@ def test_apply_extra_files_supports_placeholders(
     ]
 
     def fake_download(url: str, dest: Path, headers=None):
-        dest.write_text("license", encoding="utf-8")
+        assert url.endswith("/archive/refs/tags/v1.0.0.tar.gz")
+        repo_root = tmp_path / "repo-src" / "owner-tool-v1.0.0"
+        repo_root.mkdir(parents=True, exist_ok=True)
+        (repo_root / "LICENSE").write_text("license", encoding="utf-8")
+        with tarfile.open(dest, "w:gz") as tf:
+            tf.add(repo_root, arcname=repo_root.name)
 
     monkeypatch.setattr("apt_mirror.package.http_download", fake_download)
 
@@ -474,6 +481,18 @@ def test_prepare_payload_non_archive_and_musl_name_adjust(tmp_path: Path):
     assert payload_root.exists()
     assert binary_path.exists()
 
+    bz2_asset = tmp_path / "restic_0.18.1_linux_amd64.bz2"
+    bz2_asset.write_bytes(bz2.compress(b"#!/bin/sh\nexit 0\n"))
+    bz2_payload_root, bz2_binary_path, bz2_is_archive = package._prepare_payload(
+        bz2_asset,
+        tmp_path / "work-bz2",
+        "restic",
+    )
+    assert bz2_is_archive is False
+    assert bz2_payload_root.exists()
+    assert bz2_binary_path.name == "restic_0.18.1_linux_amd64"
+    assert bz2_binary_path.read_bytes().startswith(b"#!")
+
     adjusted = package._maybe_adjust_for_musl(
         package_name="tool",
         project_name="tool",
@@ -521,7 +540,37 @@ def test_misc_package_helpers_and_repo_copy_errors(monkeypatch, tmp_path: Path, 
         scratch_dir=tmp_path / "scratch",
     )
     assert copied is False
-    assert "failed to fetch repo file" in capsys.readouterr().err
+    assert "failed to fetch repo archive" in capsys.readouterr().err
+
+    repo_root = tmp_path / "repo-src" / "owner-tool-v1.0.0"
+    (repo_root / "doc" / "man").mkdir(parents=True)
+    (repo_root / "doc" / "man" / "restic.1").write_text("m1", encoding="utf-8")
+    (repo_root / "doc" / "man" / "restic-backup.1").write_text("m2", encoding="utf-8")
+    archive = tmp_path / "repo.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        tf.add(repo_root, arcname=repo_root.name)
+
+    def fake_archive_download(url, dest, headers=None):
+        shutil.copy2(archive, dest)
+
+    monkeypatch.setattr("apt_mirror.package.http_download", fake_archive_download)
+    copied_glob = package._copy_repo_entry(
+        "tool",
+        repo="owner/tool",
+        release_tag="v1.0.0",
+        dest_path=tmp_path / "man1",
+        candidates=("doc/man/*.1",),
+        scratch_dir=tmp_path / "scratch2",
+    )
+    assert copied_glob is True
+    assert (tmp_path / "man1" / "restic.1").read_text(encoding="utf-8") == "m1"
+
+    man_dir = tmp_path / "man"
+    man_dir.mkdir()
+    (man_dir / "tool.1").write_text("man", encoding="utf-8")
+    assert package._gzip_path_in_place(man_dir) is True
+    assert not (man_dir / "tool.1").exists()
+    assert (man_dir / "tool.1.gz").exists()
 
 
 def test_apply_extra_files_empty_and_copy_docs_and_musl_guard(tmp_path: Path):
@@ -553,6 +602,58 @@ def test_apply_extra_files_empty_and_copy_docs_and_musl_guard(tmp_path: Path):
         is_archive=True,
     )
     assert unchanged == "tool-musl"
+
+
+def test_apply_extra_files_repo_build_copies_built_directory(
+    monkeypatch, tmp_path: Path
+):
+    payload_root = tmp_path / "payload"
+    payload_root.mkdir()
+    pkg_dir = tmp_path / "pkg"
+    release: GitHubRelease = {"tag_name": "v1.0.0"}
+
+    repo_src = tmp_path / "repo-src" / "owner-tool-v1.0.0"
+    repo_src.mkdir(parents=True, exist_ok=True)
+    archive = tmp_path / "repo-src.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        tf.add(repo_src, arcname=repo_src.name)
+
+    def fake_download(url, dest, headers=None):
+        shutil.copy2(archive, dest)
+
+    def fake_run_repo_build(project_name, repo_root, build_command, build_workdir):
+        out = repo_root / "doc" / "_build" / "html"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "index.html").write_text("ok", encoding="utf-8")
+        return True
+
+    monkeypatch.setattr(package, "http_download", fake_download)
+    monkeypatch.setattr(package, "_run_repo_build", fake_run_repo_build)
+
+    extra: List[ExtraFile] = [
+        ExtraFile(
+            source="repo_build",
+            path="doc/_build/html",
+            dest="usr/share/doc/tool/html",
+            build_command="make -C doc html",
+        )
+    ]
+
+    apply_extra_files(
+        project_name="tool",
+        payload_root=payload_root,
+        extra_files=extra,
+        pkg_dir=pkg_dir,
+        release=release,
+        repo="owner/tool",
+        scratch_dir=tmp_path / "scratch",
+        arch="amd64",
+        package_name="tool",
+    )
+
+    assert (pkg_dir / "usr/share/doc/tool/html/index.html").read_text(
+        encoding="utf-8"
+    ) == "ok"
 
 
 def test_build_deb_returns_existing_after_musl_adjust(monkeypatch, tmp_path: Path):
@@ -749,10 +850,16 @@ def test_t_string_include_helpers_and_edge_paths(monkeypatch, tmp_path: Path, ca
     assert "raw include not found" in capsys.readouterr().err
 
     scratch = tmp_path / "scratch"
+    repo_src = tmp_path / "repo-include" / "owner-tool-v1.0.0"
+    repo_src.mkdir(parents=True, exist_ok=True)
+    (repo_src / "LICENSE").write_text("MIT from repo\n", encoding="utf-8")
+    repo_archive = tmp_path / "repo-include.tar.gz"
+    with tarfile.open(repo_archive, "w:gz") as tf:
+        tf.add(repo_src, arcname=repo_src.name)
 
     def fake_download(url, dest, headers=None):
-        assert url.endswith("/owner/tool/v1.0.0/LICENSE")
-        dest.write_text("MIT from repo\n", encoding="utf-8")
+        assert url.endswith("/owner/tool/archive/refs/tags/v1.0.0.tar.gz")
+        shutil.copy2(repo_archive, dest)
 
     monkeypatch.setattr(package, "http_download", fake_download)
     from_repo = package._inject_raw_path_content(

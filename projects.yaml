@@ -505,6 +505,53 @@ projects:
     patterns:
       - "rclone-.*-linux-{arch}\\.deb$"
 
+  - name: restic
+    repo: restic/restic
+    type: build
+    patterns:
+      - "^restic_.*_linux_{arch}\\.bz2$"
+    extra_files:
+      - source: repo
+        path: doc/bash-completion.sh
+        dest: "usr/share/bash-completion/completions/restic"
+      - source: repo
+        path: doc/fish-completion.fish
+        dest: "usr/share/fish/vendor_completions.d/restic.fish"
+      - source: repo
+        path: doc/zsh-completion.zsh
+        dest: "usr/share/zsh/vendor-completions/_restic"
+      - source: repo
+        path: doc/man/*.1
+        dest: "usr/share/man/man1"
+        gzip: true
+      - source: repo_build
+        path: doc/_build/html
+        dest: "usr/share/doc/restic/html"
+        build_command: >-
+          apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make python3 python3-venv
+          && python3 -m venv /tmp/restic-doc-venv
+          && /tmp/restic-doc-venv/bin/pip install -r doc/requirements.txt
+          && PATH="/tmp/restic-doc-venv/bin:$PATH" make -C doc html
+      - source: repo
+        path: README.md
+        dest: "usr/share/doc/restic/README.md.gz"
+        gzip: true
+      - source: repo
+        path: CHANGELOG.md
+        dest: "usr/share/doc/restic/changelog.gz"
+        gzip: true
+      - source: raw
+        path: |
+          Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+          Upstream-Name: restic
+          Upstream-Contact: Alexander Neumann <alexander@bumpern.de>
+          Source: https://github.com/restic/restic
+          Copyright: Alexander Neumann <alexander@bumpern.de>
+          License: BSD-2-Clause
+
+          {repo("LICENSE")}
+        dest: "usr/share/doc/restic/copyright"
+
   - name: fastfetch
     repo: fastfetch-cli/fastfetch
     type: deb
