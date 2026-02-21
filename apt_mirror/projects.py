@@ -1,47 +1,49 @@
-"""Project configuration types and loading helpers with YAML/JSON validation."""
+"""Project configuration types and loading helpers with Pydantic validation."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-import yamale
-from jsonschema import validate as json_validate
-
-from .schemas import JSON_SCHEMA, YAMALE_SCHEMA
-
-# Create yamale schema object once
-_yamale_schema = yamale.make_schema(content=YAMALE_SCHEMA)
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 
-@dataclass(slots=True, frozen=True)
-class ExtraFile:
-    source: str
+class ExtraFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source: Literal["archive", "repo", "repo_build", "raw"]
     path: str
     dest: str
-    mode: str = "copy"
+    mode: Literal["copy", "symlink"] = "copy"
     gzip: bool = False
     build_command: str | None = None
     build_workdir: str = "."
 
+    @model_validator(mode="after")
+    def _validate_repo_build(self) -> "ExtraFile":
+        if self.source == "repo_build" and not self.build_command:
+            raise ValueError("extra_files source 'repo_build' requires build_command")
+        return self
 
-@dataclass(slots=True, frozen=True)
-class Project:
+
+class Project(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
     name: str
     repo: str
-    type: str
+    type: Literal["deb", "build"] = "deb"
     patterns: list[str] | None = None
     build_fallback: bool = False
     build_patterns: list[str] | None = None
     extra_files: list[ExtraFile] | None = None
 
 
-@dataclass(slots=True, frozen=True)
-class Config:
-    """Global configuration from YAML config file."""
+class Config(BaseModel):
+    """Global configuration from YAML/JSON config file."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     maintainer_email: str = "deb-party <deb@arzaroth.com>"
     docker_image: str = "debian:bookworm"
@@ -53,82 +55,40 @@ class Config:
     keyring_version: str = "1.0.0"
 
 
+class ProjectConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    config: Config = Field(default_factory=Config)
+    projects: list[Project] = Field(default_factory=list)
+
+
 def _load_raw_data(cfg_path: Path) -> dict[str, Any]:
-    """Load raw configuration data from JSON or YAML file with validation."""
     suffix = cfg_path.suffix.lower()
     content = cfg_path.read_text(encoding="utf-8")
 
     if suffix in (".yaml", ".yml"):
-        # Validate YAML using Yamale
         data = yaml.safe_load(content)
-        yamale.validate(
-            _yamale_schema, yamale.make_data(path=str(cfg_path)), strict=True
-        )
-        return data
     else:
-        # Validate JSON using jsonschema
         data = json.loads(content)
-        json_validate(instance=data, schema=JSON_SCHEMA)
-        return data
+
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError("Configuration root must be a mapping/object")
+    return data
 
 
 def load_config_and_projects(
     cfg_path: Path,
 ) -> tuple[Config, list[Project]]:
-    """Load global config and projects from YAML or JSON file.
-
-    Args:
-        cfg_path: Path to configuration file (.yaml, .yml, or .json)
-
-    Returns:
-        Tuple of (Config, list[Project])
-
-    Raises:
-        ValueError: If configuration is invalid
-        yamale.YamaleError: If YAML validation fails
-        jsonschema.ValidationError: If JSON validation fails
-    """
+    """Load global config and projects from YAML or JSON file."""
     data = _load_raw_data(cfg_path)
+    try:
+        parsed = ProjectConfig.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError(str(exc)) from exc
 
-    # Load global config
-    config_data = data.get("config", {})
-    config = Config(
-        maintainer_email=config_data.get(
-            "maintainer_email", "deb-party <deb@arzaroth.com>"
-        ),
-        docker_image=config_data.get("docker_image", "debian:bookworm"),
-        http_timeout=float(config_data.get("http_timeout", 60.0)),
-        subprocess_timeout=int(config_data.get("subprocess_timeout", 300)),
-        default_versions=int(config_data.get("default_versions", 5)),
-        build_debian_revision=int(config_data.get("build_debian_revision", 1)),
-        keyring_package=str(
-            config_data.get("keyring_package", "arzaroth-archive-keyring")
-        ),
-        keyring_version=str(config_data.get("keyring_version", "1.0.0")),
-    )
-
-    # Load projects
-    projects_data = data.get("projects", [])
-    projects: list[Project] = []
-    for item in projects_data:
-        extra_raw = item.get("extra_files") or []
-        extras: list[ExtraFile] | None = None
-        if extra_raw:
-            extras = [ExtraFile(**entry) for entry in extra_raw]
-
-        projects.append(
-            Project(
-                name=item["name"],
-                repo=item["repo"],
-                type=item.get("type", "deb"),
-                patterns=item.get("patterns"),
-                build_fallback=bool(item.get("build_fallback", False)),
-                build_patterns=item.get("build_patterns"),
-                extra_files=extras,
-            )
-        )
-
-    return config, projects
+    return parsed.config, parsed.projects
 
 
 def load_projects_from_json(cfg_path: Path) -> list[Project]:

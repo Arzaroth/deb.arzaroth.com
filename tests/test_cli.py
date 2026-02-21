@@ -1,8 +1,8 @@
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 
 import click
 import pytest
@@ -15,6 +15,13 @@ if ROOT not in sys.path:
 
 import apt_mirror.cli as cli  # noqa: E402
 from apt_mirror.projects import Config, Project  # noqa: E402
+
+
+@dataclass(slots=True)
+class FakeIssue:
+    level: str
+    check: str
+    message: str
 
 
 def _opts(
@@ -561,7 +568,7 @@ def test_doctor_command_reports_ok(monkeypatch, tmp_path: Path):
         cli,
         "run_checks",
         lambda **kwargs: [
-            SimpleNamespace(level="ok", check="gpg-key", message="fingerprint ABC")
+            FakeIssue(level="ok", check="gpg-key", message="fingerprint ABC")
         ],
     )
 
@@ -582,7 +589,7 @@ def test_doctor_command_notify_and_fail(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         cli,
         "run_checks",
-        lambda **kwargs: [SimpleNamespace(level="error", check="x", message="bad")],
+        lambda **kwargs: [FakeIssue(level="error", check="x", message="bad")],
     )
 
     def fake_subprocess_run(cmd, check, input, text):

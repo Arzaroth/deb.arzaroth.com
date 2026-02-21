@@ -399,7 +399,11 @@ def test_apply_extra_files_unknown_source_logs_warning(tmp_path: Path, capsys):
     payload_root.mkdir()
     pkg_dir = tmp_path / "pkg"
     release: GitHubRelease = {"tag_name": "v1.0.0"}
-    extra = [ExtraFile(source="other", path="x", dest="y")]
+    extra = [
+        ExtraFile.model_construct(
+            **cast(Any, {"source": "other", "path": "x", "dest": "y"})
+        )
+    ]
 
     package.apply_extra_files(
         project_name="tool",

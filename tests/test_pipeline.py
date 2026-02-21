@@ -387,7 +387,12 @@ def test_process_project_edge_paths(monkeypatch, tmp_path: Path):
         is None
     )
 
-    weird_proj = Project(name="tool", repo="owner/tool", type="other", patterns=None)
+    weird_proj = Project.model_construct(
+        **cast(
+            Any,
+            {"name": "tool", "repo": "owner/tool", "type": "other", "patterns": None},
+        )
+    )
     assert (
         pipeline.process_project(
             weird_proj,
