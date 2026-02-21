@@ -327,7 +327,7 @@ def _run_repo_build(
         print(f"[{project_name}] ! repo build failed: {exc}", file=sys.stderr)
         return False
 
-    chown_cmd = [
+    perms_cmd = [
         "docker",
         "run",
         "--rm",
@@ -336,15 +336,33 @@ def _run_repo_build(
         DOCKER_IMAGE,
         "sh",
         "-lc",
-        f"chown -R {os.getuid()}:{os.getgid()} {repo_root}",
+        (
+            f"chown -R {os.getuid()}:{os.getgid()} {repo_root} || true; "
+            f"find {repo_root} -type d -exec chmod a+rwx {{}} +; "
+            f"find {repo_root} -type f -exec chmod a+rw {{}} +"
+        ),
     ]
     try:
-        subprocess.run(chown_cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+        subprocess.run(perms_cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
     except Exception as exc:
-        print(f"[{project_name}] ! repo build chown failed: {exc}", file=sys.stderr)
+        print(
+            f"[{project_name}] ! repo build permission normalization failed: {exc}",
+            file=sys.stderr,
+        )
         return False
 
     return True
+
+
+def _safe_rmtree(path: Path) -> None:
+    def onerror(func, p, exc_info):
+        try:
+            os.chmod(p, 0o777)
+        except OSError:
+            pass
+        func(p)
+
+    shutil.rmtree(path, onerror=onerror)
 
 
 def _gzip_file_in_place(dest_path: Path) -> bool:
@@ -878,10 +896,8 @@ def build_deb_from_release(
 
     url = _asset_download_url(resolved_asset)
 
-    with tempfile.TemporaryDirectory(
-        prefix=f"{project_name}-pkg-", ignore_cleanup_errors=True
-    ) as tmp:
-        tmp_path = Path(tmp)
+    tmp_path = Path(tempfile.mkdtemp(prefix=f"{project_name}-pkg-"))
+    try:
         asset_path = _download_asset_to_path(url, resolved_asset, tmp_path)
         payload_root, binary_path, is_archive = _prepare_payload(
             asset_path, tmp_path, project_name
@@ -930,6 +946,8 @@ def build_deb_from_release(
         shutil.move(deb_tmp, dest)
         print(f"  + built {dest.name}", file=sys.stderr)
         return dest
+    finally:
+        _safe_rmtree(tmp_path)
 
 
 __all__ = ["build_deb_from_release", "select_release_asset"]
