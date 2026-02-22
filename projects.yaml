@@ -281,6 +281,7 @@ projects:
     repo: junegunn/fzf
     type: build
     build_debian_revision: 2
+    build_debian_revision_for: "0.68.0"
     patterns:
       - "^fzf-.*-linux_{arch}\\.tar\\.gz$"
     extra_files:

@@ -284,7 +284,26 @@ def process_project(
 
     tag_value = release.get("tag_name")
     sanitized_tag = str(tag_value).lstrip("v") if tag_value is not None else None
-    effective_revision = proj.build_debian_revision or build_debian_revision
+    local_versions = discover_local_versions(proj.name, out_dir, arch)
+    effective_revision = build_debian_revision
+    if proj.build_debian_revision and sanitized_tag:
+        target_upstream = (
+            proj.build_debian_revision_for.lstrip("v")
+            if proj.build_debian_revision_for
+            else None
+        )
+        if target_upstream is not None:
+            if sanitized_tag == target_upstream:
+                effective_revision = proj.build_debian_revision
+        else:
+            has_local_same_upstream = False
+            for _, path in local_versions:
+                local_ver = parse_version_from_name(path.name)
+                if local_ver and strip_debian_revision(local_ver) == sanitized_tag:
+                    has_local_same_upstream = True
+                    break
+            if has_local_same_upstream:
+                effective_revision = proj.build_debian_revision
     build_version = (
         with_debian_revision(sanitized_tag, effective_revision)
         if sanitized_tag and proj.type in {"build"}
@@ -294,8 +313,6 @@ def process_project(
             else None
         )
     )
-    local_versions = discover_local_versions(proj.name, out_dir, arch)
-
     context = ProjectContext(
         project=proj,
         arch=arch,

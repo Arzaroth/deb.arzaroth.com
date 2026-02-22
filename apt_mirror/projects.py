@@ -36,6 +36,7 @@ class Project(BaseModel):
     type: Literal["deb", "build"] = "deb"
     patterns: list[str] | None = None
     build_debian_revision: int | None = None
+    build_debian_revision_for: str | None = None
     build_fallback: bool = False
     build_patterns: list[str] | None = None
     extra_files: list[ExtraFile] | None = None
