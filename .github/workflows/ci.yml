@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  # The mirror is quiet for months at a time, and the dependency ranges in
+  # pyproject.toml float. A weekly run is what reports that a release still
+  # builds before the evening somebody needs to add a project to it.
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # requires-python is >=3.14, which the runner image does not ship.
+      - name: install the interpreter
+        run: uv python install
+
+      - name: install
+        run: uv sync --locked
+
+      # No aptly, no Docker, no network: the suite monkeypatches every boundary
+      # it has. A test that needs one of them has crossed a line worth noticing.
+      - name: tests
+        run: uv run pytest -q
+
+      - name: lint
+        run: uv run ruff check .
+
+      - name: types
+        run: uv run ty check apt_mirror
