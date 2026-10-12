@@ -332,6 +332,50 @@ def test_process_project_deb_fallbacks_to_build(monkeypatch, tmp_path: Path):
     assert calls[0]["asset"]["name"].endswith("linux-musl.tar.gz")
 
 
+def test_process_project_deb_with_fallback_is_up_to_date_when_deb_present(
+    monkeypatch, tmp_path: Path
+):
+    release: GitHubRelease = {
+        "tag_name": "v1.4.0",
+        "assets": [
+            {
+                "name": "du-dust_1.4.0_amd64.deb",
+                "browser_download_url": "https://example.invalid/dust.deb",
+            }
+        ],
+    }
+    project = Project(
+        name="du-dust",
+        repo="bootandy/dust",
+        type="deb",
+        patterns=["du-dust_.*_{arch}\\.deb$"],
+        build_fallback=True,
+        build_patterns=["^dust-v.*-{arch}-unknown-linux-musl\\.tar\\.gz$"],
+    )
+    (tmp_path / "du-dust_1.4.0_amd64.deb").write_bytes(b"deb")
+
+    monkeypatch.setattr(
+        pipeline, "latest_release", lambda repo, include_prereleases: release
+    )
+
+    def fail(*args, **kwargs):
+        raise AssertionError("nothing should be fetched or built")
+
+    monkeypatch.setattr(pipeline, "http_download", fail)
+    monkeypatch.setattr(pipeline, "build_deb_from_release", fail)
+
+    result = pipeline.process_project(
+        proj=project,
+        arch="amd64",
+        out_dir=tmp_path,
+        keep_versions=2,
+        include_prereleases=False,
+        build_missing=True,
+    )
+
+    assert result is None
+
+
 def test_choose_asset_and_prune_error_paths(monkeypatch, tmp_path: Path):
     release: GitHubRelease = {"assets": [{"name": "tool-amd64.deb", "url": "u"}]}
     assert pipeline.choose_asset(release, ["tool-{arch}\\.deb"], "amd64") is not None
