@@ -21,10 +21,12 @@ enough, or check pruning when adding one.
 
 - **Downloaded `.deb`** (`type: deb` without `build_fallback`): up to date when a
   local file's version, minus any Debian revision, equals the tag.
-- **Built package** (`type: build`, and `type: deb` with `build_fallback`): up to
-  date only on an **exact** match with the expected build version
-  `<tag>-<revision>`, so bumping a revision rebuilds
-  ([../features/revisions.md](../features/revisions.md)).
+- **Built package** (`type: build`, and `type: deb` with `build_fallback` when no
+  upstream `.deb` matches the arch): up to date only on an **exact** match with
+  the expected build version `<tag>-<revision>`, so bumping a revision rebuilds
+  ([../features/revisions.md](../features/revisions.md)). A `build_fallback`
+  project whose upstream `.deb` does match is judged as a downloaded `.deb`,
+  since that is the file it ships (`builds_package` in `process_project`).
 
 Up to date -> `= up-to-date`, prune, return `None`.
 
@@ -46,11 +48,6 @@ again in that run.
 
 With `build_fallback: true` and no matching `.deb` for the arch, the project goes
 down the build path with `build_patterns`.
-
-Known interaction: a `build_fallback` project whose upstream `.deb` *does* match
-saves it as `<tag>`, but freshness expects `<tag>-<revision>`, so it is never up
-to date. Every run reports `= already present` for it and returns it as new,
-which makes CLI mode cut a snapshot and switch the publication on every run.
 
 ## Pruning
 

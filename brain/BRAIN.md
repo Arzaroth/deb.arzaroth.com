@@ -76,7 +76,7 @@ The brain is a tree: this file -> three folder indexes
 | Upstream renamed its assets, what do I change? | [features/deb-mirroring.md](features/deb-mirroring.md) |
 | How do I ship a packaging fix without a new upstream release? | [features/revisions.md](features/revisions.md) |
 | How do I add completions, man pages or a copyright file? | [features/extra-files.md](features/extra-files.md) |
-| Why does a config key like `docker_image` do nothing? | [architecture/config.md](architecture/config.md) |
+| Which config key sets the docker image, the timeouts, or the default `--versions`? | [architecture/config.md](architecture/config.md) |
 | Why is a new snapshot published on every run? | [architecture/pipeline.md](architecture/pipeline.md) |
 | What happens if publishing failed halfway? | [architecture/aptly.md](architecture/aptly.md) |
 | Why is the `publish switch` argument order what it is? | [architecture/aptly.md](architecture/aptly.md) |

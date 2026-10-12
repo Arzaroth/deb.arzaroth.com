@@ -8,7 +8,7 @@ packages go to Aptly (see [../architecture/aptly.md](../architecture/aptly.md)).
 |---|---|---|
 | `--out` | required | The pool directory; created if missing, holds the lock file. |
 | `--arch` | `amd64` | Repeatable. Architectures to fetch, processed one after the other. |
-| `--versions` | `5` | Files kept per project and arch after pruning. `config.default_versions` is not read. |
+| `--versions` | `config.default_versions` (5) | Files kept per project and arch after pruning. |
 | `--include-prereleases` | off | Newest release of any kind instead of `releases/latest`. |
 | `--build-missing` | off | Allows repackaging (`type: build`, `build_fallback`). |
 | `--only` / `--skip` | none | Repeatable project-name filters. An unknown `--only` name is an error; an unknown `--skip` name is ignored. Nothing left after filtering is an error. |

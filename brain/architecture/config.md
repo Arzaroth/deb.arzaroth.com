@@ -19,13 +19,16 @@ subcommand: `apt-mirror --config projects.yaml mirror ...`. Default:
 | `build_debian_revision` | `1` | Debian revision of every built package ([../features/revisions.md](../features/revisions.md)) |
 | `keyring_package` | `arzaroth-archive-keyring` | `keyring`, `index`, `doctor` (expected keyring path) |
 | `keyring_version` | `1.0.0` | `keyring`, `index` |
-| `docker_image` | `debian:bookworm` | **parsed but not read**: `package.py` uses `constants.DOCKER_IMAGE` |
-| `http_timeout` | `60.0` | **parsed but not read**: `constants.HTTP_TIMEOUT` |
-| `subprocess_timeout` | `300` | **parsed but not read**: `constants.SUBPROCESS_TIMEOUT` |
-| `default_versions` | `5` | **parsed but not read**: `mirror --versions` defaults to 5 on its own |
+| `docker_image` | `debian:bookworm` | Image `dpkg-deb` runs in (`constants.DOCKER_IMAGE`) |
+| `http_timeout` | `60.0` | Every GitHub and Aptly API request (`constants.HTTP_TIMEOUT`) |
+| `subprocess_timeout` | `300` | Every `aptly`, `docker` and `gpg` call (`constants.SUBPROCESS_TIMEOUT`) |
+| `default_versions` | `5` | `mirror --versions` when the flag is not given |
 
-Changing one of the four unread keys has no effect until the code threads
-`Config` through to the constant it shadows.
+The three runtime values live in `constants.py` as defaults; `cli._load_config`
+overwrites them from the loaded `Config` before `mirror`, `keyring` or `doctor`
+does any work, which is why the modules read them as `constants.X` at call time
+rather than importing the names. `index` does not apply them, since it makes no
+HTTP or subprocess call.
 
 ## `projects:` (list, model `Project`)
 
@@ -58,6 +61,7 @@ group sorted by name.
 ## Sources
 
 - `apt_mirror/projects.py` (`Config`, `Project`, `ExtraFile`, `load_config_and_projects`, `select_projects`)
+- `apt_mirror/cli.py` (`_load_config`), `apt_mirror/constants.py`
 - `apt_mirror/patterns.py`
 - `projects.yaml`
 - `tests/test_projects.py`

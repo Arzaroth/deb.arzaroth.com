@@ -34,7 +34,7 @@ than failing every project.
 - `http_download` streams to `<dest>.part` and renames on success, deleting the
   partial file on any error: a crashed run never leaves a truncated `.deb` that
   the next run would treat as present.
-- Timeout per request: `constants.HTTP_TIMEOUT` (60 s).
+- Timeout per request: `constants.HTTP_TIMEOUT` (60 s, `config.http_timeout`).
 
 ## Sources
 

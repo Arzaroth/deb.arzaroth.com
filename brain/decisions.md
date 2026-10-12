@@ -36,8 +36,9 @@ be overridden per project, scoped to one upstream version with
 
 **Why.** A repackaging fix (a missing completion, a wrong path) must reach clients
 without waiting for upstream, which needs a version APT sees as newer. The unscoped
-override alone left `-2` applying to every later release; the scoped form resets
-by itself.
+override applies to every later release too; the scoped form resets by itself.
+An earlier unscoped override that applied only once the pool held the current
+version built each new release twice (`-1`, then `-N` on the next run).
 
 **Rejected.** *Rebuild on demand by deleting files*: invisible to APT clients that
 already installed the same version.
