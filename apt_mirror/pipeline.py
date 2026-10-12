@@ -304,14 +304,15 @@ def process_project(
                     break
             if has_local_same_upstream:
                 effective_revision = proj.build_debian_revision
+    builds_package = proj.type == "build" or (
+        proj.type == "deb"
+        and proj.build_fallback
+        and not (proj.patterns and choose_asset(release, proj.patterns, arch))
+    )
     build_version = (
         with_debian_revision(sanitized_tag, effective_revision)
-        if sanitized_tag and proj.type in {"build"}
-        else (
-            with_debian_revision(sanitized_tag, effective_revision)
-            if sanitized_tag and proj.type == "deb" and proj.build_fallback
-            else None
-        )
+        if sanitized_tag and builds_package
+        else None
     )
     context = ProjectContext(
         project=proj,
