@@ -21,7 +21,8 @@ from string.templatelib import Interpolation, Template
 from typing import Literal
 
 from .arch import arch_variants, canonical_arch, prefer_key
-from .constants import ARCHIVE_EXTS, DOCKER_IMAGE, SUBPROCESS_TIMEOUT
+from . import constants
+from .constants import ARCHIVE_EXTS
 from .net_http import github_headers, http_download
 from .patterns import compile_patterns
 from .projects import ExtraFile
@@ -207,12 +208,12 @@ def docker_dpkg_build(work_dir: Path, pkg_dir: Path) -> Path:
         f"{work_dir}:{work_dir}",
         "-w",
         str(work_dir),
-        DOCKER_IMAGE,
+        constants.DOCKER_IMAGE,
         "dpkg-deb",
         "--build",
         pkg_name,
     ]
-    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
     return work_dir / f"{pkg_name}.deb"
 
 
@@ -316,13 +317,13 @@ def _run_repo_build(
         f"{repo_root}:{repo_root}",
         "-w",
         str(workdir),
-        DOCKER_IMAGE,
+        constants.DOCKER_IMAGE,
         "sh",
         "-lc",
         build_command,
     ]
     try:
-        subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+        subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
     except Exception as exc:
         print(f"[{project_name}] ! repo build failed: {exc}", file=sys.stderr)
         return False
@@ -333,7 +334,7 @@ def _run_repo_build(
         "--rm",
         "-v",
         f"{repo_root}:{repo_root}",
-        DOCKER_IMAGE,
+        constants.DOCKER_IMAGE,
         "sh",
         "-lc",
         (
@@ -343,7 +344,7 @@ def _run_repo_build(
         ),
     ]
     try:
-        subprocess.run(perms_cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+        subprocess.run(perms_cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
     except Exception as exc:
         print(
             f"[{project_name}] ! repo build permission normalization failed: {exc}",

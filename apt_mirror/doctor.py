@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .constants import SUBPROCESS_TIMEOUT
+from . import constants
 
 
 @dataclass(slots=True, frozen=True)
@@ -52,7 +52,7 @@ def _read_key_status(key_id: str) -> KeyStatus:
         check=True,
         capture_output=True,
         text=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
     fingerprint: str | None = None
     expires_at: datetime | None = None
@@ -75,7 +75,7 @@ def _verify_inrelease(inrelease: Path, keyring: Path) -> tuple[bool, str | None,
         check=False,
         capture_output=True,
         text=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
     output = (result.stderr or "") + (result.stdout or "")
     match = re.search(r"using [A-Za-z0-9 ]*key ([0-9A-F]{16,40})", output)

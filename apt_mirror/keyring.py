@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .constants import SUBPROCESS_TIMEOUT
+from . import constants
 from .package import docker_dpkg_build
 
 
@@ -26,7 +26,7 @@ def _dearmor_key(key_file: Path, work_dir: Path, package_name: str) -> Path:
         str(out_key),
         str(key_file),
     ]
-    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
     return out_key
 
 

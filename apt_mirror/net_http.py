@@ -10,10 +10,10 @@ import urllib.request
 from contextlib import suppress
 from pathlib import Path
 
+from . import constants
 from .constants import (
     DOWNLOAD_BLOCK_SIZE,
     GITHUB_TOKEN,
-    HTTP_TIMEOUT,
 )
 from .retry import default_retry
 
@@ -44,7 +44,7 @@ def http_json(
     req_headers = headers or {}
     req = urllib.request.Request(url, data=body, headers=req_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=constants.HTTP_TIMEOUT) as resp:
             if not (200 <= resp.status < 300):
                 raise RuntimeError(
                     f"HTTP {resp.status} ({resp.reason}) for {url}: {resp.read(200)!r}"
@@ -58,7 +58,9 @@ def http_json(
                 url, data=body, headers=retry_headers, method=method
             )
             try:
-                with urllib.request.urlopen(retry_req, timeout=HTTP_TIMEOUT) as resp:
+                with urllib.request.urlopen(
+                    retry_req, timeout=constants.HTTP_TIMEOUT
+                ) as resp:
                     if not (200 <= resp.status < 300):
                         raise RuntimeError(
                             f"HTTP {resp.status} ({resp.reason}) for {url}: {resp.read(200)!r}"
@@ -84,7 +86,7 @@ def http_download(url: str, dest: Path, headers: dict[str, str] | None = None) -
     req_headers = headers or {}
     req = urllib.request.Request(url, headers=req_headers)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=constants.HTTP_TIMEOUT) as resp:
             if not (200 <= resp.status < 300):
                 raise RuntimeError(
                     f"Download failed HTTP {resp.status} ({resp.reason}) for {url}"
@@ -99,7 +101,9 @@ def http_download(url: str, dest: Path, headers: dict[str, str] | None = None) -
             retry_headers = _without_auth(req_headers)
             retry_req = urllib.request.Request(url, headers=retry_headers)
             try:
-                with urllib.request.urlopen(retry_req, timeout=HTTP_TIMEOUT) as resp:
+                with urllib.request.urlopen(
+                    retry_req, timeout=constants.HTTP_TIMEOUT
+                ) as resp:
                     if not (200 <= resp.status < 300):
                         raise RuntimeError(
                             f"Download failed HTTP {resp.status} ({resp.reason}) for {url}"

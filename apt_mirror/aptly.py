@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from collections.abc import Iterable
 from pathlib import Path
 
-from .constants import HTTP_TIMEOUT, SUBPROCESS_TIMEOUT
+from . import constants
 from .net_http import http_json, multipart_form_data_encode
 
 
@@ -23,14 +23,14 @@ def aptly_repo_add_cli(repo: str, debs: Iterable[Path]) -> None:
     if not paths:
         return
     cmd = ["aptly", "repo", "add", repo, *paths]
-    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
 
 
 def aptly_publish_update_cli(distribution: str, endpoint: str) -> None:
     subprocess.run(
         ["aptly", "publish", "update", distribution, endpoint],
         check=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
 
 
@@ -38,7 +38,7 @@ def aptly_snapshot_create_cli(repo: str, snapshot_name: str) -> None:
     subprocess.run(
         ["aptly", "snapshot", "create", snapshot_name, "from", "repo", repo],
         check=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
 
 
@@ -48,7 +48,7 @@ def aptly_publish_list_raw() -> str:
         check=True,
         capture_output=True,
         text=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
     return result.stdout
 
@@ -59,7 +59,7 @@ def aptly_snapshot_list_raw() -> str:
         check=True,
         capture_output=True,
         text=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
     return result.stdout
 
@@ -84,7 +84,7 @@ def aptly_publish_current_snapshot_cli(
         check=True,
         capture_output=True,
         text=True,
-        timeout=SUBPROCESS_TIMEOUT,
+        timeout=constants.SUBPROCESS_TIMEOUT,
     )
     pattern = re.compile(rf"{re.escape(component)}:\s*\[([^\]]+)\]")
     for line in result.stdout.splitlines():
@@ -139,7 +139,7 @@ def aptly_publish_snapshot_cli(
     cmd = ["aptly", "publish", "snapshot"]
     cmd.extend(_publish_common_args(component, distribution, architectures, gpg_key))
     cmd.extend([snapshot, endpoint])
-    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
 
 
 def aptly_publish_switch_cli(
@@ -162,7 +162,7 @@ def aptly_publish_switch_cli(
     )
     # Aptly syntax: publish switch <distribution> [[<endpoint>:]<prefix>] <new-source>
     cmd.extend([distribution, endpoint, snapshot])
-    subprocess.run(cmd, check=True, timeout=SUBPROCESS_TIMEOUT)
+    subprocess.run(cmd, check=True, timeout=constants.SUBPROCESS_TIMEOUT)
 
 
 def make_snapshot_name(repo: str) -> str:
@@ -178,7 +178,7 @@ def aptly_api_upload(api_url: str, upload_dir: str, file_path: Path) -> None:
     headers = {"Content-Type": content_type}
     url = f"{api_url.rstrip('/')}/api/files/{upload_dir}"
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+    with urllib.request.urlopen(req, timeout=constants.HTTP_TIMEOUT) as resp:
         if not (200 <= resp.status < 300):
             raise RuntimeError(
                 f"Aptly API upload failed: HTTP {resp.status} ({resp.reason}) for {url}: {resp.read(200)!r}"
@@ -201,7 +201,7 @@ def aptly_api_publish_update(
         method="PUT",
     )
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=constants.HTTP_TIMEOUT) as resp:
             if 200 <= resp.status < 300:
                 return
             if resp.status != 404:
