@@ -8,8 +8,8 @@ import re
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
-HTTP_TIMEOUT = 60.0
-SUBPROCESS_TIMEOUT = 300  # 5 minutes for docker/aptly commands
+HTTP_TIMEOUT: float = 60.0
+SUBPROCESS_TIMEOUT: int = 300  # 5 minutes for docker/aptly commands
 DOWNLOAD_BLOCK_SIZE = 1 << 14
 LOCKFILE_NAME = ".apt-mirror.lock"
 
@@ -45,7 +45,7 @@ ARCHIVE_EXTS = (
     ".zip",
 )
 
-DOCKER_IMAGE = "debian:bookworm"
+DOCKER_IMAGE: str = "debian:bookworm"
 
 __all__ = [
     "ARCH_CANON",

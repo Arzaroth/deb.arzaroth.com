@@ -41,6 +41,7 @@ from .repo_index import default_template_path, generate_index
 from .locking import LockHandle, acquire_lock
 from .doctor import exit_code_for, run_checks, summarize
 from .pipeline import process_project
+from . import constants
 from .projects import Config, Project, load_config_and_projects, select_projects
 
 console = Console()
@@ -75,7 +76,7 @@ class CliInvocation:
     config_path: Path
     out_dir: Path
     archs: tuple[str, ...]
-    versions: int
+    versions: int | None
     include_prereleases: bool
     build_missing: bool
     aptly_mode: str
@@ -220,10 +221,18 @@ def _normalize_publish_arches(aptly_architectures: tuple[str, ...]) -> list[str]
     return list(dict.fromkeys(aptly_architectures))
 
 
+def _load_config(config_path: Path) -> tuple[Config, list[Project]]:
+    config, projects = load_config_and_projects(config_path)
+    constants.HTTP_TIMEOUT = config.http_timeout
+    constants.SUBPROCESS_TIMEOUT = config.subprocess_timeout
+    constants.DOCKER_IMAGE = config.docker_image
+    return config, projects
+
+
 def _load_selected_projects(
     config_path: Path, only: tuple[str, ...], skip: tuple[str, ...]
 ) -> tuple[Config, list[Project]]:
-    config, projects = load_config_and_projects(config_path)
+    config, projects = _load_config(config_path)
     try:
         selected = select_projects(projects, list(only) or None, list(skip) or None)
         return config, selected
@@ -238,7 +247,7 @@ def _build_cli_options(
 ) -> CliOptions:
     return CliOptions(
         archs=tuple(arch_list),
-        versions=invocation.versions,
+        versions=Config().default_versions,
         include_prereleases=invocation.include_prereleases,
         build_missing=invocation.build_missing,
         aptly_mode=invocation.aptly_mode.lower(),
@@ -356,6 +365,11 @@ def _execute_cli(invocation: CliInvocation) -> None:
         options,
         maintainer_email=config.maintainer_email,
         build_debian_revision=config.build_debian_revision,
+        versions=(
+            invocation.versions
+            if invocation.versions is not None
+            else config.default_versions
+        ),
     )
     if not selected:
         raise click.ClickException("No projects to process after filters")
@@ -407,10 +421,9 @@ def cli(ctx: click.Context, config_path: Path) -> None:
 )
 @click.option(
     "--versions",
-    default=5,
-    show_default=True,
+    default=None,
     type=int,
-    help="How many versions to keep per project",
+    help="How many versions to keep per project [default: config default_versions]",
 )
 @click.option(
     "--include-prereleases",
@@ -482,7 +495,7 @@ def cli(ctx: click.Context, config_path: Path) -> None:
 @click.option(
     "--no-publish",
     is_flag=True,
-    help="Skip the final publish/update step (still adds to repo)",
+    help="Skip adding to Aptly and publishing (api mode still uploads and imports)",
 )
 @click.pass_context
 def mirror(
@@ -551,7 +564,7 @@ def keyring(
 ) -> None:
     """Build a distributable keyring .deb package."""
 
-    config, _ = load_config_and_projects(ctx.obj["config_path"])
+    config, _ = _load_config(ctx.obj["config_path"])
     built = build_keyring_deb(
         key_file=key_file,
         out_dir=out_dir,
@@ -613,7 +626,7 @@ def doctor(
 ) -> None:
     """Run health checks for Aptly publish/signing state."""
 
-    config, _ = load_config_and_projects(ctx.obj["config_path"])
+    config, _ = _load_config(ctx.obj["config_path"])
     keyring_path = Path(f"/usr/share/keyrings/{config.keyring_package}.gpg")
     issues = run_checks(
         aptly_config_path=aptly_config,
