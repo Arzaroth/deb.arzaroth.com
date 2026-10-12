@@ -11,7 +11,7 @@ DEB Party turns a short list of GitHub projects into a tidy `.deb` mini-mirror. 
 - Simple flock-based locking prevents concurrent runs from stomping the pool.
 
 ## Prerequisites
-- Python 3.11+
+- Python 3.14+
 - `aptly` installed on the host when using `--aptly-mode cli`.
 - `gnupg` installed when signing snapshots with `--aptly-gpg-key`.
 - For build-mode projects, packaging uses Docker + `dpkg-deb` (inside `debian:bookworm`); no Rust toolchain required.
@@ -35,9 +35,9 @@ Adjust `patterns` when upstream changes release naming, and keep the list ordere
 
 ## One-time setup
 
-For full first-time host setup (Aptly repository, passphrase-protected GPG key, `systemd-creds`, service and timer), see `docs/first-time-setup.md`.
-For manual Aptly operations (repo/snapshot/publish lifecycle), see `docs/aptly-usage.md`.
-For web serving examples (Caddy and Nginx), see `docs/http-server-config.md`.
+For full first-time host setup (Aptly repository, passphrase-protected GPG key, `systemd-creds`, service and timer), see `brain/runbooks/first-time-setup.md`.
+For manual Aptly operations (repo/snapshot/publish lifecycle), see `brain/runbooks/aptly.md`.
+For web serving examples (Caddy and Nginx), see `brain/runbooks/http-server.md`.
 
 ## Running the Mirror
 ```bash
@@ -74,7 +74,7 @@ Outputs land in the directory passed to `--out`. When Aptly CLI integration is e
 In CLI mode, all new packages gathered across the requested architectures are staged and added to the repository in one batch, a timestamped snapshot (`<repo>-YYYYMMDD-HHMMSS-ffffff`) is created whenever changes occur, and the snapshot is published. The first run uses `aptly publish snapshot`, subsequent runs switch the live publication with `aptly publish switch`. Provide `--aptly-architectures` (defaults to the canonical arches you mirrored) and `--aptly-gpg-key` to match your signing setup.
 
 ## Housekeeping
-Old packages are pruned after every run so only the latest `--versions` remain. A lock file in the output directory keeps simultaneous runs from colliding. Check stderr for messages such as `+ downloading`, `+ built`, or `- pruned` when triaging issues. All temporary build clones live under `/tmp` and are deleted automatically.
+Old packages are pruned after every run so only the latest `--versions` remain. A lock file in the output directory keeps simultaneous runs from colliding. Check stderr for messages such as `+ downloading`, `+ built`, or `- pruned` when triaging issues. Build-mode downloads and extractions use a temporary directory (under `$TMPDIR`) that is deleted automatically.
 
 ## Development
-Core logic now lives inside the root `apt_mirror/` package (`cli.py` for Click parsing, `pipeline.py` for release processing, `aptly.py` for publishing, `package.py` for dpkg repackaging, `projects.py` for config loading); keep new functionality there. See `AGENTS.md` for contributor guidance. Use uv for workflows: `uv run python -m apt_mirror --help` to verify new options, `uv run python -m compileall apt_mirror` for a quick syntax check, `uv run ruff check apt_mirror` to lint, and `uv run bump-my-version bump patch` (or `minor`/`major`) when updating the version.
+Core logic now lives inside the root `apt_mirror/` package (`cli.py` for Click parsing, `pipeline.py` for release processing, `aptly.py` for publishing, `package.py` for dpkg repackaging, `projects.py` for config loading); keep new functionality there. How it all works is documented in `brain/` (start at `brain/BRAIN.md`); see `AGENTS.md` for contributor guidance. Use uv for workflows: `uv run python -m apt_mirror --help` to verify new options, `uv run python -m compileall apt_mirror` for a quick syntax check, `uv run ruff check apt_mirror` to lint, and `uv run bump-my-version bump patch` (or `minor`/`major`) when updating the version.
