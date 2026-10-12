@@ -4,6 +4,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import attr
 import click
 import pytest
 from click.testing import CliRunner
@@ -618,3 +619,58 @@ def test_doctor_command_notify_and_fail(monkeypatch, tmp_path: Path):
     assert result.exit_code != 0
     assert calls
     assert "[error]" in calls[0][1]
+
+
+def test_load_config_applies_runtime_settings(monkeypatch, tmp_path: Path):
+    from apt_mirror import constants
+
+    for name in ("HTTP_TIMEOUT", "SUBPROCESS_TIMEOUT", "DOCKER_IMAGE"):
+        monkeypatch.setattr(constants, name, getattr(constants, name))
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text(
+        "config:\n"
+        "  docker_image: debian:trixie\n"
+        "  http_timeout: 12.5\n"
+        "  subprocess_timeout: 120\n"
+        "projects: []\n",
+        encoding="utf-8",
+    )
+
+    cli._load_config(cfg)
+
+    assert constants.HTTP_TIMEOUT == 12.5
+    assert constants.SUBPROCESS_TIMEOUT == 120
+    assert constants.DOCKER_IMAGE == "debian:trixie"
+
+
+@pytest.mark.parametrize(("flag", "expected"), [(None, 9), (2, 2)])
+def test_execute_cli_versions_falls_back_to_config(
+    monkeypatch, tmp_path: Path, flag: int | None, expected: int
+):
+    seen: list[int] = []
+
+    class FakeLock:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cli.console, "print", lambda msg: None)
+    monkeypatch.setattr(
+        cli,
+        "_load_selected_projects",
+        lambda config_path, only, skip: (
+            Config(default_versions=9),
+            [Project(name="x", repo="o/x", type="deb")],
+        ),
+    )
+    monkeypatch.setattr(cli, "acquire_lock", lambda path: FakeLock())
+
+    def fake_run_arches(projects, options, out_dir):
+        seen.append(options.versions)
+        return []
+
+    monkeypatch.setattr(cli, "_run_arches", fake_run_arches)
+    monkeypatch.setattr(cli, "_publish_new_debs", lambda new_debs, options, archs: None)
+
+    cli._execute_cli(attr.evolve(_invocation(tmp_path), versions=flag))
+
+    assert seen == [expected]
