@@ -247,6 +247,41 @@ def test_process_project_build_scoped_override_resets_on_new_upstream(
     assert calls[0]["version"] == "2.4.2-1"
 
 
+def test_process_project_build_unscoped_override_is_stable_once_built(
+    monkeypatch, tmp_path: Path
+):
+    release: GitHubRelease = {"tag_name": "v2.4.2", "name": "Tool 2.4.2"}
+    project = Project(
+        name="tool",
+        repo="owner/tool",
+        type="build",
+        patterns=None,
+        build_debian_revision=3,
+    )
+    (tmp_path / "tool_2.4.2-3_amd64.deb").write_bytes(b"deb")
+
+    monkeypatch.setattr(
+        pipeline, "latest_release", lambda repo, include_prereleases: release
+    )
+
+    def fail(**kwargs):
+        raise AssertionError("an up-to-date package must not be rebuilt")
+
+    monkeypatch.setattr(pipeline, "build_deb_from_release", fail)
+
+    result = pipeline.process_project(
+        proj=project,
+        arch="amd64",
+        out_dir=tmp_path,
+        keep_versions=2,
+        include_prereleases=False,
+        build_missing=True,
+        build_debian_revision=1,
+    )
+
+    assert result is None
+
+
 def test_process_project_build_scoped_revision_override(monkeypatch, tmp_path: Path):
     release: GitHubRelease = {"tag_name": "v2.4.2", "name": "Tool 2.4.2"}
     project = Project(
