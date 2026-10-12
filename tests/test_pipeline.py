@@ -164,7 +164,7 @@ def test_process_project_build_uses_project_revision_override(
     assert calls[0]["version"] == "2.4.1-3"
 
 
-def test_process_project_build_override_resets_on_new_upstream(
+def test_process_project_build_unscoped_override_applies_to_new_upstream(
     monkeypatch, tmp_path: Path
 ):
     release: GitHubRelease = {"tag_name": "v2.4.2", "name": "Tool 2.4.2"}
@@ -175,7 +175,48 @@ def test_process_project_build_override_resets_on_new_upstream(
         patterns=None,
         build_debian_revision=3,
     )
-    # Existing package is for prior upstream version; override should not apply.
+    (tmp_path / "tool_2.4.1-3_amd64.deb").write_bytes(b"old")
+    built_deb = tmp_path / "tool_2.4.2-3_amd64.deb"
+    calls = []
+
+    monkeypatch.setattr(
+        pipeline, "latest_release", lambda repo, include_prereleases: release
+    )
+
+    def fake_build_deb_from_release(**kwargs):
+        calls.append(kwargs)
+        built_deb.write_bytes(b"deb")
+        return built_deb
+
+    monkeypatch.setattr(pipeline, "build_deb_from_release", fake_build_deb_from_release)
+
+    result = pipeline.process_project(
+        proj=project,
+        arch="amd64",
+        out_dir=tmp_path,
+        keep_versions=2,
+        include_prereleases=False,
+        build_missing=True,
+        build_debian_revision=1,
+    )
+
+    assert result == built_deb
+    assert len(calls) == 1
+    assert calls[0]["version"] == "2.4.2-3"
+
+
+def test_process_project_build_scoped_override_resets_on_new_upstream(
+    monkeypatch, tmp_path: Path
+):
+    release: GitHubRelease = {"tag_name": "v2.4.2", "name": "Tool 2.4.2"}
+    project = Project(
+        name="tool",
+        repo="owner/tool",
+        type="build",
+        patterns=None,
+        build_debian_revision=3,
+        build_debian_revision_for="2.4.1",
+    )
     (tmp_path / "tool_2.4.1-3_amd64.deb").write_bytes(b"old")
     built_deb = tmp_path / "tool_2.4.2-1_amd64.deb"
     calls = []
