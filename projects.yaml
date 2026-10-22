@@ -137,6 +137,12 @@ projects:
     patterns:
       - "rclone-.*-linux-{arch}\\.deb$"
 
+  - name: remuda
+    repo: Arzaroth/remuda
+    type: deb
+    patterns:
+      - "remuda_.*_{arch}\\.deb$"
+
   - name: ripgrep
     repo: BurntSushi/ripgrep
     type: deb
@@ -188,12 +194,36 @@ projects:
           License: Unlicense OR MIT
         dest: "usr/share/doc/ripgrep/copyright"
 
+  - name: smith-cli
+    repo: Arzaroth/smith
+    type: deb
+    patterns:
+      - "smith-cli_.*_{arch}\\.deb$"
+
+  - name: tailgauge
+    repo: Arzaroth/TailGauge
+    type: deb
+    patterns:
+      - "tailgauge_.*_{arch}\\.deb$"
+
+  - name: tokengauge
+    repo: Arzaroth/TokenGauge
+    type: deb
+    patterns:
+      - "tokengauge_.*_{arch}\\.deb$"
+
   - name: watchexec
     repo: watchexec/watchexec
     type: deb
     patterns:
       - "watchexec-.*-{arch}-unknown-linux-musl\\.deb$"
       - "watchexec-.*-{arch}-unknown-linux-gnu\\.deb$"
+
+  - name: wyrmyon
+    repo: Arzaroth/wyrmyon
+    type: deb
+    patterns:
+      - "wyrmyon_.*_{arch}\\.deb$"
 
   - name: xh
     repo: ducaale/xh
