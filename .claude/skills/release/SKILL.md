@@ -84,8 +84,8 @@ the gate, and re-create the tag before pushing.
 The commit body is one or two short paragraphs of prose on what the release is
 about, the theme rather than a list. The tag message is the release notes,
 since there is no changelog: one line per user-visible change from
-`git log v<last>..HEAD --oneline`, internal-only commits left out. End the
-commit with the Co-Authored-By trailer.
+`git log v<last>..HEAD --oneline`, internal-only commits left out. No
+trailers: no `Co-Authored-By`, no `Claude-Session`.
 
 ## 6. Watch
 
