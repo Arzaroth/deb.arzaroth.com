@@ -1,6 +1,6 @@
 ---
 name: feature-treatment
-description: Ship a finished DEB Party feature branch the full way - rebase onto master, run a max-effort multi-agent review with this repo's lenses (asset selection, packaging, Aptly publishing, secrets), fix everything confirmed as new layers, update the brain/ knowledge base, pass the gate, fast-forward master, push, cut a release, and remove the worktree. Use when the user says "feature treatment", "treat this branch", "review and merge this feature", or names a worktree or branch to ship.
+description: Ship a finished DEB Party feature branch the full way - rebase onto master, run a max-effort multi-agent review with this repo's lenses (asset selection, packaging, Aptly publishing, secrets), fix everything confirmed as new layers, update the brain/ knowledge base, pass the gate, merge through GitHub, push, cut a release, and remove the worktree. Use when the user says "feature treatment", "treat this branch", "review and merge this feature", or names a worktree or branch to ship.
 ---
 
 # Feature treatment
@@ -22,9 +22,7 @@ WT="$MAIN.worktrees/<branch>"
 
 ## 1. Rebase onto master
 
-`origin` is the Forgejo repository (`box.arzaroth.com`), push-mirrored to
-GitHub `Arzaroth/deb.arzaroth.com`, where CI runs. There are no PRs: branches
-land on master by fast-forward. If the branch was already pushed and someone
+`origin` is GitHub `Arzaroth/deb.arzaroth.com`. Forgejo pulls a read-only copy. If the branch was already pushed and someone
 else may have it, ask before rewriting it. Otherwise:
 
 ```bash
@@ -116,29 +114,23 @@ dry-run from `AGENTS.md` against a scratch output dir with `--aptly-mode none`
 
 Re-count files against the 149 limit after the fixes.
 
-## 6. Merge
+## 6. Open a PR on GitHub
 
-From the worktree, fast-forward the remote master to the branch tip, without
-touching the main checkout:
+Use the shared babysit-pr skill. Coordinate the review slot, push only the
+topic branch to GitHub origin and open a ready PR against master.
 
-```bash
-cd "$WT" && git fetch origin && git merge-base --is-ancestor origin/master HEAD
-git push origin HEAD:master
-```
+## 7. Merge
 
-If `origin/master` moved since the rebase, go back to step 1. The push reaches GitHub through the mirror and triggers CI there:
+Verify the current head, checks, reviews and approvals, then merge through
+GitHub with the layered commits intact. Verify the resulting master.
+Forgejo pulls a read-only copy every eight hours.
 
-```bash
-gh run list -R Arzaroth/deb.arzaroth.com -L 1
-gh run watch -R Arzaroth/deb.arzaroth.com <id> --exit-status
-```
+## 8. Release
 
-## 7. Release
-
-Run the `release` skill. Minor for a user-facing feature, patch for fix-only.
+For an authorized release, run the `release` skill. Minor for a user-facing feature, patch for fix-only.
 Skip only if the user says to batch it with the next one.
 
-## 8. Clean up
+## 9. Clean up
 
 ```bash
 wt remove <branch>

@@ -37,8 +37,8 @@ publish flow changed:
 
 ## CI
 
-The canonical remote is Forgejo (`box.arzaroth.com/Arzaroth/deb.arzaroth.com`),
-push-mirrored to GitHub (`Arzaroth/deb.arzaroth.com`), where Actions run the gate
+Forgejo pulls a read-only copy. GitHub (`Arzaroth/deb.arzaroth.com`) is the
+canonical remote. GitHub Actions runs the gate
 on every push and pull request and every Monday 06:00 UTC. The weekly run exists
 because the dependency ranges float and the repository is quiet for months:
 it reports a broken build before someone needs to add a project. Check with

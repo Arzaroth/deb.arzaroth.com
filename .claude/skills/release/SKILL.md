@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a DEB Party release, the whole shebang - docs sweep (README, AGENTS.md, the brain/ audit), version bump with bump-my-version and the uv.lock refresh in one [master] chore(release) commit, the gate, an annotated vX.Y.Z tag, push, then watch CI on the GitHub mirror. Use when the user says "cut a release", "release 0.5.0", "ship a version", or "the whole release shebang" in this repository.
+description: Cut a DEB Party release, the whole shebang - docs sweep (README, AGENTS.md, the brain/ audit), version bump with bump-my-version and the uv.lock refresh in one [<branch>] chore(release) commit, the gate, an annotated vX.Y.Z tag, push, then watch CI on GitHub. Use when the user says "cut a release", "release 0.5.0", "ship a version", or "the whole release shebang" in this repository.
 ---
 
 # Cutting a DEB Party release
@@ -14,8 +14,8 @@ lockfile" commit, so nearly every tag up to `v0.4.5` points at a stale `uv.lock`
 
 - **Never commit in, or release from, the main checkout** - the user works in
   it live, usually on master. Release from a throwaway worktree cut from
-  `origin/master` (Forgejo, push-mirrored to GitHub `Arzaroth/deb.arzaroth.com`)
-  and push its tip to master. Paths are absolute, since `wt switch` cannot move
+  `origin/master` (GitHub `Arzaroth/deb.arzaroth.com`)
+  and open a PR for that branch. Paths are absolute, since `wt switch` cannot move
   the agent's shell:
 
   ```bash
@@ -38,7 +38,7 @@ lockfile" commit, so nearly every tag up to `v0.4.5` points at a stale `uv.lock`
   `.github/workflows/ci.yml`.
 - **`brain/`**: run the `brain` skill's audit scoped to what the release
   touched (`git diff --stat v<last>..HEAD -- apt_mirror projects.yaml`).
-- Commit anything here as its own layer, `[master] docs(release): ...`, before
+- Commit anything here as its own layer, `[<branch>] docs(release): ...`, before
   the bump.
 
 ## 3. Bump
@@ -69,17 +69,16 @@ uv run python -c 'import apt_mirror; print(apt_mirror.__version__)'
 
 The last line must print the new version.
 
-## 5. Commit, tag, push
+## 5. Merge the version PR and publish the tag
+
+Commit the release on the topic branch. Use babysit-pr to merge the verified
+PR on GitHub. Fetch master and verify its merged SHA and release files before
+publishing the authorized tag.
 
 ```bash
-git commit -am "[master] chore(release): x.y.z" -m "<body>"
-git tag -a vx.y.z -m "<subject line of the theme>" -m "<the changes since v<last>, one line each>"
-git fetch origin && git merge-base --is-ancestor origin/master HEAD
-git push origin HEAD:master vx.y.z
+git tag -a vx.y.z "${integrated_sha:?}" -m "<theme>" -m "<changes since the last version>"
+git push origin vx.y.z
 ```
-
-If `origin/master` moved meanwhile, rebase the release commit onto it, re-run
-the gate, and re-create the tag before pushing.
 
 The commit body is one or two short paragraphs of prose on what the release is
 about, the theme rather than a list. The tag message is the release notes,
@@ -89,8 +88,7 @@ trailers: no `Co-Authored-By`, no `Claude-Session`.
 
 ## 6. Watch
 
-The push reaches GitHub through the push mirror (allow a minute) and runs
-`ci.yml` there:
+Verify the GitHub workflow and tag.
 
 ```bash
 gh run list -R Arzaroth/deb.arzaroth.com -L 1
@@ -98,7 +96,7 @@ gh run watch -R Arzaroth/deb.arzaroth.com <id> --exit-status
 git ls-remote --tags https://github.com/Arzaroth/deb.arzaroth.com vx.y.z
 ```
 
-If CI fails after the tag is out, fix on master and cut the next patch rather
+If CI fails after the tag is out, fix through a PR and cut the next patch rather
 than moving a published tag.
 
 Deploying is separate and only on request: the host runs the tool from a
@@ -108,7 +106,7 @@ checkout at `/opt/deb-party` under the systemd units in
 
 ## Done when
 
-The commit and the tag are on origin and on the GitHub mirror, CI is green
+The merged commit and tag are on GitHub, CI is green
 there, and `pyproject.toml`, `apt_mirror/__init__.py` and `uv.lock` agree with
 the tag. `wt remove release/vx.y.z` (and `git branch -D` it if wt keeps the
 branch). Report the version and the one-line theme, and that the main
