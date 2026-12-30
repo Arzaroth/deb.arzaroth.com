@@ -391,6 +391,24 @@ def test_execute_cli_success_and_empty_selection(monkeypatch, tmp_path: Path):
         cli._execute_cli(inv)
 
 
+def test_mirror_exits_nonzero_on_partial_aptly_import(monkeypatch, tmp_path: Path):
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("projects: [{name: restic, repo: restic/restic, type: build}]\n")
+    monkeypatch.setattr(cli, "_run_arches", lambda *_: [tmp_path / "restic.deb"])
+
+    def fail_add(*args):
+        raise subprocess.CalledProcessError(1, ["aptly", "repo", "add"])
+
+    monkeypatch.setattr(cli, "aptly_repo_add_cli", fail_add)
+    result = CliRunner().invoke(
+        cli.cli, ["--config", str(cfg), "mirror", "--out", str(tmp_path), "--aptly-mode", "cli"]
+    )
+    assert result.exit_code == 1
+    assert "aptly repo add failed" in result.output
+    assert "Done." not in result.output
+    assert cli._lock_handle is None
+
+
 def test_execute_cli_index_mode_generates_page(monkeypatch, tmp_path: Path):
     prints = []
     called = []

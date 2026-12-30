@@ -47,6 +47,39 @@ def test_discover_local_versions_sorts_and_filters(tmp_path: Path):
     ]
 
 
+def test_restic_build_survives_pruning_with_five_resticprofile_versions(monkeypatch, tmp_path):
+    for version in ("0.32.0", "0.33.0", "0.33.1", "0.34.0", "0.35.0"):
+        (tmp_path / f"resticprofile_{version}-1_amd64.deb").touch()
+    project = Project(name="restic", repo="restic/restic", type="build")
+    monkeypatch.setattr(pipeline, "latest_release", lambda *_: {"tag_name": "v0.20.0"})
+    built = tmp_path / "restic_0.20.0-1_amd64.deb"
+
+    def build(**kwargs):
+        built.touch()
+        return built
+
+    monkeypatch.setattr(pipeline, "build_deb_from_release", build)
+    result = pipeline.process_project(project, "amd64", tmp_path, 5, False, True)
+    assert result == built
+    assert built.exists()
+    assert len(list(tmp_path.glob("resticprofile_*.deb"))) == 5
+    assert pipeline.process_project(project, "amd64", tmp_path, 5, False, True) is None
+
+
+def test_discovery_matches_package_and_arch_fields(tmp_path: Path):
+    for name in (
+        "tool2_1.0_amd64.deb",
+        "tool2-musl_2.0_amd64.deb",
+        "tool2-extra_3.0_amd64.deb",
+        "mytool2_4.0_amd64.deb",
+        "tool2_5.0-amd64_arm64.deb",
+    ):
+        (tmp_path / name).touch()
+    assert not pipeline.discover_local_versions("tool", tmp_path, "amd64")
+    found = pipeline.discover_local_versions("Tool2", tmp_path, "amd64")
+    assert [version for version, _ in found] == [(2, 0), (1, 0)]
+
+
 def test_process_project_deb_downloads_and_prunes(monkeypatch, tmp_path: Path):
     existing_old = tmp_path / "tool_0.1.0_amd64.deb"
     existing_old.write_bytes(b"old")
