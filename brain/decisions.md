@@ -23,8 +23,8 @@ run leaves at most a `.part` file that is discarded.
 - *Asking Aptly what it holds*: ties every run, `none` mode included, to a live
   Aptly, and Aptly's view is per repo, not per arch and project.
 
-**Consequences.** Project names must not be substrings of each other's file
-names, and the version must be parseable by `VER_RX`. See
+**Consequences.** Each project shares its version history with its `-musl`
+variant. The package, version and arch must be parseable by `VER_RX`. See
 [architecture/pipeline.md](architecture/pipeline.md).
 
 ### 0002 Exact-version freshness for built packages
@@ -84,6 +84,16 @@ switch to it (stale-publish recovery).
 does): no history and no rollback. It stays only as the lighter REST path.
 
 See [architecture/aptly.md](architecture/aptly.md).
+
+### 0005 Fail the mirror when the Aptly CLI fails
+
+**Decision.** A failed Aptly CLI batch, including publication recovery, exits
+nonzero. Individual upstream failures remain isolated to the project.
+
+**Why.** Aptly can import some packages before returning an error. Logging that
+error and exiting successfully hid a stalled publication from systemd. The
+previous signed index still passed signature verification. See
+[architecture/aptly.md](architecture/aptly.md).
 
 ## Smaller decisions
 

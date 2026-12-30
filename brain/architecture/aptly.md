@@ -22,15 +22,20 @@ After every architecture has been processed (`cli._finalize_cli_publish`):
      was fixed twice in history.
 
 `-architectures` is `--aptly-architectures` when given, else the canonical forms
-of `--arch`. Each step that fails prints `✗` and stops the publish; the packages
-already added stay in the repo.
+of `--arch`. An Aptly command failure stops the run with a nonzero exit status.
+`repo add` can import valid packages while rejecting a missing file. Those
+imports remain in the repo without a new snapshot. After correcting the cause,
+check the repo contents and [create and switch snapshots](../runbooks/aptly.md)
+if no further imports are due.
 
 **Stale-publish recovery.** When a run has no new packages,
 `_recover_cli_publish` compares the newest `<repo>-*` snapshot
 (`aptly snapshot list -raw`, lexical max) with the snapshot the publication
 serves (parsed from `aptly publish list`). If they differ, a previous run created
 a snapshot but failed to publish it, and the publication is switched to the
-newest one. Recovery passes only the explicit `--aptly-architectures`.
+newest one. Recovery passes only the explicit `--aptly-architectures`. It cannot
+recover imports that have no snapshot. Inspection or switch failures also exit
+nonzero.
 
 `--no-publish` skips step 1 to 3 and the recovery entirely in this mode: nothing
 is added to the repo either, despite the option's help text.
