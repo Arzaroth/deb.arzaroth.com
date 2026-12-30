@@ -179,11 +179,9 @@ def test_process_projects_api_error_is_reported(monkeypatch, tmp_path: Path):
 
 
 def test_finalize_cli_publish_paths(monkeypatch, tmp_path: Path):
-    prints = []
     calls = []
     opts = _opts()
 
-    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
     monkeypatch.setattr(
         cli,
         "aptly_repo_add_cli",
@@ -220,16 +218,14 @@ def test_finalize_cli_publish_paths(monkeypatch, tmp_path: Path):
         raise subprocess.CalledProcessError(1, ["aptly"])
 
     monkeypatch.setattr(cli, "aptly_repo_add_cli", fail_repo)
-    cli._finalize_cli_publish([deb], opts, ["amd64"])
-    assert any("aptly repo add failed" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="aptly repo add failed"):
+        cli._finalize_cli_publish([deb], opts, ["amd64"])
 
 
 def test_finalize_cli_publish_other_failures(monkeypatch, tmp_path: Path):
-    prints = []
     deb = tmp_path / "a.deb"
     opts = _opts(aptly_architectures=("amd64",))
 
-    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
     monkeypatch.setattr(cli, "aptly_repo_add_cli", lambda *args, **kwargs: None)
     monkeypatch.setattr(cli, "make_snapshot_name", lambda repo: "snap")
 
@@ -237,8 +233,8 @@ def test_finalize_cli_publish_other_failures(monkeypatch, tmp_path: Path):
         raise subprocess.CalledProcessError(1, ["aptly"])
 
     monkeypatch.setattr(cli, "aptly_snapshot_create_cli", fail_snapshot)
-    cli._finalize_cli_publish([deb], opts, ["amd64"])
-    assert any("snapshot create failed" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="snapshot create failed"):
+        cli._finalize_cli_publish([deb], opts, ["amd64"])
 
     monkeypatch.setattr(cli, "aptly_snapshot_create_cli", lambda *args, **kwargs: None)
 
@@ -246,8 +242,8 @@ def test_finalize_cli_publish_other_failures(monkeypatch, tmp_path: Path):
         raise subprocess.CalledProcessError(1, ["aptly"])
 
     monkeypatch.setattr(cli, "aptly_publish_exists_cli", fail_list)
-    cli._finalize_cli_publish([deb], opts, ["amd64"])
-    assert any("publish list failed" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="publish list failed"):
+        cli._finalize_cli_publish([deb], opts, ["amd64"])
 
     monkeypatch.setattr(cli, "aptly_publish_exists_cli", lambda *args, **kwargs: True)
 
@@ -255,8 +251,8 @@ def test_finalize_cli_publish_other_failures(monkeypatch, tmp_path: Path):
         raise subprocess.CalledProcessError(1, ["aptly"])
 
     monkeypatch.setattr(cli, "aptly_publish_switch_cli", fail_publish)
-    cli._finalize_cli_publish([deb], opts, ["amd64"])
-    assert any("aptly publish failed" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="aptly publish failed"):
+        cli._finalize_cli_publish([deb], opts, ["amd64"])
 
 
 def test_publish_new_debs_cli_and_api(monkeypatch):
@@ -313,15 +309,13 @@ def test_recover_cli_publish_switches_when_latest_is_newer(monkeypatch):
 
 
 def test_recover_cli_publish_handles_errors(monkeypatch):
-    prints = []
-    monkeypatch.setattr(cli.console, "print", lambda msg: prints.append(msg))
     monkeypatch.setattr(
         cli,
         "aptly_latest_snapshot_for_repo",
         lambda repo: (_ for _ in ()).throw(subprocess.CalledProcessError(1, ["aptly"])),
     )
-    cli._recover_cli_publish(_opts())
-    assert any("unable to inspect aptly publish state" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="unable to inspect aptly publish state"):
+        cli._recover_cli_publish(_opts())
 
 
 def test_recover_cli_publish_noop_and_switch_failure(monkeypatch):
@@ -345,8 +339,8 @@ def test_recover_cli_publish_noop_and_switch_failure(monkeypatch):
     assert not any("unable to switch stale publication" in str(line) for line in prints)
 
     monkeypatch.setattr(cli, "aptly_latest_snapshot_for_repo", lambda repo: "new-snap")
-    cli._recover_cli_publish(_opts())
-    assert any("unable to switch stale publication" in str(line) for line in prints)
+    with pytest.raises(click.ClickException, match="unable to switch stale publication"):
+        cli._recover_cli_publish(_opts())
 
 
 def test_publish_new_debs_no_publish_and_api_error(monkeypatch):
@@ -395,6 +389,24 @@ def test_execute_cli_success_and_empty_selection(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(cli, "_load_selected_projects", lambda *args: (Config(), []))
     with pytest.raises(click.ClickException):
         cli._execute_cli(inv)
+
+
+def test_mirror_exits_nonzero_on_partial_aptly_import(monkeypatch, tmp_path: Path):
+    cfg = tmp_path / "projects.yaml"
+    cfg.write_text("projects: [{name: restic, repo: restic/restic, type: build}]\n")
+    monkeypatch.setattr(cli, "_run_arches", lambda *_: [tmp_path / "restic.deb"])
+
+    def fail_add(*args):
+        raise subprocess.CalledProcessError(1, ["aptly", "repo", "add"])
+
+    monkeypatch.setattr(cli, "aptly_repo_add_cli", fail_add)
+    result = CliRunner().invoke(
+        cli.cli, ["--config", str(cfg), "mirror", "--out", str(tmp_path), "--aptly-mode", "cli"]
+    )
+    assert result.exit_code == 1
+    assert "aptly repo add failed" in result.output
+    assert "Done." not in result.output
+    assert cli._lock_handle is None
 
 
 def test_execute_cli_index_mode_generates_page(monkeypatch, tmp_path: Path):

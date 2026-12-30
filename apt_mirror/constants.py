@@ -27,8 +27,8 @@ ARCH_CANON = {
 _VER_TOKENIZER = re.compile(r"[A-Za-z0-9]+")
 VER_RX = re.compile(
     r"""
-    ^(?P<prefix>.+?)
-    [._-]?(?P<ver>v?\d+(?:[._-]\d+)*(?:[A-Za-z0-9+~._-]*[A-Za-z0-9+~])?)
+    ^(?P<prefix>[^_]+(?=_)|.+?)
+    [._-](?P<ver>v?\d+(?:[._-]\d+)*(?:[A-Za-z0-9+~._-]*[A-Za-z0-9+~])?)
     .*?(?P<arch>(amd64|x86_64|arm64|aarch64|armhf|i386|ppc64el|s390x|all))
     \.deb$
 """,

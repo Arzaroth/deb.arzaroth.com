@@ -34,11 +34,12 @@ Per project and arch, a `→ <name> [<arch>]` line, then stderr lines:
 | `* repackaging release @<tag>` | Build started. |
 | `- pruned` | Old file deleted. |
 | `!` | Problem with this project; the run continues. |
-| `✗` | Exception for the project, or a failed Aptly step. |
+| `✗` | Exception for the project or a failed Aptly API step. |
+| `Error:` | Click error, including a failed Aptly CLI import, snapshot, publication or recovery. |
 
-The run ends with `✓ Done.` even when some projects failed: scan for `!` and `✗`.
-It exits non-zero only for usage errors, a held lock, or an exception outside the
-per-project loop.
+The run can end with `✓ Done.` even when individual projects fail. Scan for
+`!` and `✗`. An Aptly CLI failure stops the run before `✓ Done.` and exits
+nonzero so systemd reports a failed service.
 
 ## Multi-arch publishing
 

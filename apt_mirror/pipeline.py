@@ -66,14 +66,14 @@ def discover_local_versions(
 ) -> list[tuple[VersionTuple, Path]]:
     found: list[tuple[VersionTuple, Path]] = []
     canon_arch = canonical_arch(arch)
+    packages = {project.lower(), f"{project.lower()}-musl"}
     for path in out_dir.glob("*.deb"):
-        if canon_arch not in path.name:
+        match = VER_RX.match(path.name)
+        if not match or match.group("arch").lower() != canon_arch:
             continue
-        if project.lower() not in path.name.lower():
+        if match.group("prefix").lower() not in packages:
             continue
-        ver = parse_version_from_name(path.name)
-        if not ver:
-            continue
+        ver = match.group("ver").lstrip("v")
         found.append((parse_version_tuple(ver), path))
     found.sort(key=lambda item: item[0], reverse=True)
     return found

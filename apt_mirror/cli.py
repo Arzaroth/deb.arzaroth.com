@@ -163,15 +163,13 @@ def _finalize_cli_publish(
     try:
         aptly_repo_add_cli(opts.aptly_repo, unique_debs)
     except subprocess.CalledProcessError as exc:
-        console.print(f"[red]✗[/red] aptly repo add failed: {exc}")
-        return
+        raise click.ClickException(f"aptly repo add failed: {exc}") from exc
 
     snapshot = make_snapshot_name(opts.aptly_repo)
     try:
         aptly_snapshot_create_cli(opts.aptly_repo, snapshot)
     except subprocess.CalledProcessError as exc:
-        console.print(f"[red]✗[/red] aptly snapshot create failed: {exc}")
-        return
+        raise click.ClickException(f"aptly snapshot create failed: {exc}") from exc
 
     architectures = (
         list(opts.aptly_architectures)
@@ -184,8 +182,7 @@ def _finalize_cli_publish(
             opts.aptly_endpoint, opts.aptly_distribution
         )
     except subprocess.CalledProcessError as exc:
-        console.print(f"[red]✗[/red] aptly publish list failed: {exc}")
-        return
+        raise click.ClickException(f"aptly publish list failed: {exc}") from exc
 
     try:
         if not published:
@@ -207,7 +204,7 @@ def _finalize_cli_publish(
                 opts.aptly_gpg_key,
             )
     except subprocess.CalledProcessError as exc:
-        console.print(f"[red]✗[/red] aptly publish failed: {exc}")
+        raise click.ClickException(f"aptly publish failed: {exc}") from exc
 
 
 def _normalize_arches(archs: tuple[str, ...]) -> list[str]:
@@ -320,10 +317,7 @@ def _recover_cli_publish(options: CliOptions) -> None:
             options.aptly_component,
         )
     except subprocess.CalledProcessError as exc:
-        console.print(
-            f"[yellow]![/yellow] unable to inspect aptly publish state: {exc}"
-        )
-        return
+        raise click.ClickException(f"unable to inspect aptly publish state: {exc}") from exc
 
     if (
         not latest_snapshot
@@ -346,7 +340,7 @@ def _recover_cli_publish(options: CliOptions) -> None:
             f"[bold]{latest_snapshot}[/bold]"
         )
     except subprocess.CalledProcessError as exc:
-        console.print(f"[yellow]![/yellow] unable to switch stale publication: {exc}")
+        raise click.ClickException(f"unable to switch stale publication: {exc}") from exc
 
 
 def _execute_cli(invocation: CliInvocation) -> None:

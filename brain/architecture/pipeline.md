@@ -7,15 +7,15 @@ there is anything to fetch or build, does it, and prunes. It returns the path of
 ## The pool is the state
 
 The output directory (`--out`) is flat: `<package>_<version>_<arch>.deb`. Nothing
-else records what was mirrored. `discover_local_versions` globs `*.deb` and keeps
-files whose name contains the canonical arch and, case-insensitively, the project
-name, then parses the version with `constants.VER_RX` and sorts newest first by
-`parse_version_tuple` (alphanumeric tokens, digits as ints, `rc1` split into
-`("rc", 1)`).
+else records what was mirrored. `discover_local_versions` parses each `*.deb`
+with `constants.VER_RX`. The package field must match the project name or its
+`-musl` variant exactly, ignoring case. The final architecture field must match
+the canonical arch. This gives `restic` and `resticprofile` separate freshness
+checks and retention limits. The underscore before the version takes precedence
+so digits in package names stay in the name.
 
-The name match is a substring, so a project whose name is contained in another's
-(`fd` in `fdupes`) would see the other's files. Keep project names distinct
-enough, or check pruning when adding one.
+Versions sort newest first by `parse_version_tuple` (alphanumeric tokens, digits
+as ints, `rc1` split into `("rc", 1)`).
 
 ## Freshness (`ProjectContext.have_latest`)
 
